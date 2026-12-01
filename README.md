@@ -22,6 +22,8 @@ RAG 相关库的集合。目前只有一块：**rerank 的 HTTP 客户端**（�
 | `Raggar.Retrieval` | `ReciprocalRankFusion` + `RetrievalPipeline`（零外部依赖） |
 | `Raggar.DataIngestion.MinerU` | `MinerUReader`（文档→`IngestionDocument`）+ `MinerUContentListReader`（产物→`IngestionDocument`） |
 | `Raggar.Clients.MinerU` | MinerU HTTP 客户端（上传 / 解析 / 任务轮询 / 取回 zip） |
+| `Raggar.Filters` | 后端无关的过滤模型：多租户 / 空间 / ACL，渲染成 LINQ 谓词或你后端的查询 |
+| `Raggar.Evaluation` | recall@k / MRR / nDCG@k + JSON 语料 + `RetrievalPipeline` 评测 runner |
 
 ## 用法
 
@@ -339,6 +341,60 @@ zip 里按这个优先序找；一次请求多个文档时靠 `identifier` 匹�
 > MinerU 4.0.x **不输出标题层级**：所有块都是 `text`，`text_level` 恒空。所以 `HeaderChunker` 在 v4 输出上没有可用信号，应该用 token/段落切分。这是版本能力的差别，不是 parser 的锅。
 >
 > 客户端走 source-gen 的 JSON 元数据（`Internal/MinerUJsonContext.cs`），和其余包一样 AOT-clean。新增响应类型时记得在 `MinerUJsonContext` 上加一行 `[JsonSerializable(typeof(你的类型))]`，否则会在运行时报一个说明得很清楚的异常，而不是悄悄返回空对象。
+
+## 多租户 / 空间过滤
+
+同一份过滤条件要同时约束向量库、关键词索引和权限校验 —— 在三个地方用三种方言各写一遍，就是数据泄露的起点。所以先把条件写成**数据**：
+
+```csharp
+using Raggar.Filters;
+
+Filter scope = Filter.ForTenant(tenantId, spaceIds);      // tenant_id = ? AND space_id IN (...)
+
+// 送进向量库的 LINQ 谓词
+var renderer = new ExpressionFilterRenderer<ChunkRecord>()
+    .Map("tenant_id", r => r.TenantId)
+    .Map("space_id", r => r.SpaceId)
+    .Map("page", r => r.Page);
+
+Expression<Func<ChunkRecord, bool>> predicate = scope.Render(renderer);
+// → new VectorSearchOptions<ChunkRecord> { Filter = predicate }
+```
+
+- **字段映射是显式的**（`Map("tenant_id", r => r.TenantId)`），不是按名字反射 —— 名字反射在裁剪/AOT 下会被裁掉，而且拼错要等到运行时
+- `In` 渲染成 OR 链而不是 `values.Contains(x)`：前者每个 provider 都翻译得了
+- **空列表 = 匹配零条**（fail-closed）。`ForTenant(tenant, [])` 不是"不限空间"，而是"什么也搜不到" —— 权限过滤要往关的方向失败
+- 同一个 `Filter` 树还能喂给你自己的 SQL/Qdrant 渲染器（实现 `IFilterRenderer<T>` 走一遍树即可）
+
+> ⚠ 过滤要快，字段必须建索引。官方 `VectorStoreWriter` 把 metadata 写成**非索引**数据字段（源码注释明说），所以现在这套过滤在官方 writer 写入的数据上是全表扫。要真正生效，得有一个自定义 writer 在 collection definition 里把这些字段标成 `IsIndexed` —— 这是下一步。
+
+## 评测
+
+参数（chunk 大小、topK、`MaxCandidatesForRerank`、RRF 权重、阈值）靠感觉调，就是平台化的最大风险。所以先把语料和指标做出来：
+
+```json
+{
+  "name": "mocks",
+  "cases": [
+    { "id": "q1", "query": "哪个矿区含水率最高？", "relevant_keys": ["page-3", "page-4"] },
+    { "query": "更新 BIOS 的步骤是什么？", "relevant_keys": ["page-12"] }
+  ]
+}
+```
+
+`relevant_keys` 用的就是 `RetrievalHit.Key`（也就是你的 `RetrievedCandidate.Key`），所以语料能直接打分：
+
+```csharp
+EvaluationCorpus corpus = EvaluationCorpus.Load(File.ReadAllText("cases.json"));
+
+var report = await new PipelineEvaluator(pipeline).RunAsync(corpus.Cases, k: 5);
+// k=5 cases=42 recall=0.813 mrr=0.702 ndcg=0.741
+
+foreach (QueryReport c in report.Cases.Where(c => c.FirstRelevantRank == 0))
+    Console.WriteLine($"没召回到：{c.Query}");   // 这些才是真正要看的
+```
+
+三个指标都是二值相关（相关/不相关），因为手标语料要能标得动；`nDCG` 用 `1/log2(rank+1)`，空期望为 0。**改一个参数跑一次 `dotnet test`**，比在平台上点来点去靠谱。
 
 ## 语义约定
 

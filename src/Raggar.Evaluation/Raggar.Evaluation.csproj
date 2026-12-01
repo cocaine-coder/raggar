@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Raggar.Evaluation</RootNamespace>
+    <PackageId>Raggar.Evaluation</PackageId>
+    <Description>Retrieval evaluation for RAG: recall@k, MRR and nDCG@k over a JSON case file, plus a runner that scores a RetrievalPipeline end to end.</Description>
+    <PackageTags>rag;evaluation;retrieval;ndcg;mrr;recall;benchmark</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Raggar.Retrieval\Raggar.Retrieval.csproj" />
+  </ItemGroup>
+
+</Project>

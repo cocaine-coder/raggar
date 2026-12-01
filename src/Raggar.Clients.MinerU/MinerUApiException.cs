@@ -31,7 +31,7 @@ public sealed class MinerUApiException : HttpRequestException
     /// </summary>
     public string? ResponseBody { get; }
 
-    private static string BuildMessage(HttpStatusCode statusCode, ErrorDetail? error)
+    private static string BuildMessage(HttpStatusCode statusCode, ErrorDetail? error, string? responseBody)
     {
         var message = error?.Message;
 
@@ -42,31 +42,28 @@ public sealed class MinerUApiException : HttpRequestException
 
         if (string.IsNullOrWhiteSpace(message))
         {
+            // Fall back to the body: a server that fails outside its documented error shape still
+            // usually says why, and swallowing that costs an hour of guessing.
+            message = Snippet(responseBody);
+        }
+
+        if (string.IsNullOrWhiteSpace(message))
+        {
             message = "The MinerU API request failed.";
         }
 
         return $"The MinerU API request failed with status code {(int)statusCode}: {message}";
     }
 
-    /// <summary>
-    /// Builds the message of the exception, falling back to the raw body when the
-    /// server did not return a structured error.
-    /// </summary>
-    /// <param name="statusCode">The HTTP status code returned by the API.</param>
-    /// <param name="error">The parsed error detail, when the API returned one.</param>
-    /// <param name="responseBody">The raw response body.</param>
-    /// <returns>The message of the exception.</returns>
-    private static string BuildMessage(HttpStatusCode statusCode, ErrorDetail? error, string? responseBody)
+    private static string? Snippet(string? body)
     {
-        var message = BuildMessage(statusCode, error);
-
-        if (error is null && !string.IsNullOrWhiteSpace(responseBody))
+        if (string.IsNullOrWhiteSpace(body))
         {
-            var body = responseBody.Length > 512 ? responseBody[..512] + "..." : responseBody;
-
-            message = $"{message} ({body})";
+            return null;
         }
 
-        return message;
+        string flat = body.ReplaceLineEndings(" ").Trim();
+        return flat.Length <= 240 ? flat : flat[..240] + "…";
     }
 }
+

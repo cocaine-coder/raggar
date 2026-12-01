@@ -38,6 +38,32 @@ public class MinerUReaderTests
     }
 
     [Fact]
+    public async Task Big_documents_go_through_multipart_because_inline_is_capped()
+    {
+        var client = NSubstitute.Substitute.For<IMinerUClient>();
+        client
+            .FileParseMultipartAsync(
+                NSubstitute.Arg.Any<IReadOnlyList<ParseFileUpload>>(),
+                NSubstitute.Arg.Any<ParseRequest>(),
+                ResponseFormat.Zip,
+                null,
+                NSubstitute.Arg.Any<CancellationToken>())
+            .Returns(new MinerUParseResult { ZipContent = BuildArchive() });
+
+        var reader = new MinerUReader(client, new MinerUReaderOptions { MaxInlineBytes = 16 });
+
+        await reader.ReadAsync(new MemoryStream(new byte[64]), "big.pdf", "application/pdf");
+
+        await client.DidNotReceiveWithAnyArgs().FileParseAsync(default!, default, default, default);
+        await client.Received(1).FileParseMultipartAsync(
+            NSubstitute.Arg.Is<IReadOnlyList<ParseFileUpload>>(files => files.Count == 1 && files[0].FileName == "big.pdf"),
+            NSubstitute.Arg.Any<ParseRequest>(),
+            ResponseFormat.Zip,
+            null,
+            NSubstitute.Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task A_response_without_an_archive_says_so()
     {
         IMinerUClient client = Substitute.For<IMinerUClient>();

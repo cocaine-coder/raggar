@@ -434,24 +434,62 @@ public sealed class MinerUClient(HttpClient httpClient) : IMinerUClient
     private static async Task ThrowForErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-
-        ErrorDetail? error = null;
-
-        if (!string.IsNullOrWhiteSpace(body))
-        {
-            try
-            {
-                error = JsonSerializer.Deserialize(body, MinerUJson.TypeInfo<ErrorResponse>())?.Error;
-            }
-            catch (JsonException)
-            {
-                error = null;
-            }
-        }
+        ErrorDetail? error = ReadErrorDetail(body);
 
         response.Dispose();
 
         throw new MinerUApiException(response.StatusCode, error, body);
+    }
+
+    /// <summary>
+    /// Finds the useful error in whatever shape came back. A failed parse answers 409 with a whole
+    /// job body, whose real reason lives in <c>files[].error</c> — looking only for
+    /// <c>{"error": …}</c> would report "the request failed" and hide the actual cause.
+    /// </summary>
+    private static ErrorDetail? ReadErrorDetail(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        // ErrorResponse.Error is non-nullable with a default instance, so an {"detail": …} body
+        // deserializes into an all-empty ErrorDetail. Only a populated one is worth reporting.
+        if (TryDeserialize(body, MinerUJson.TypeInfo<ErrorResponse>())?.Error is { } direct && IsMeaningful(direct))
+        {
+            return direct;
+        }
+
+        if (TryDeserialize(body, MinerUJson.TypeInfo<JobAsyncResponse>()) is { Files: { } files })
+        {
+            foreach (JobFileResult file in files)
+            {
+                if (file.Error is { } fileError && IsMeaningful(fileError))
+                {
+                    return fileError;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsMeaningful(ErrorDetail error) =>
+        !string.IsNullOrEmpty(error.Message)
+        || !string.IsNullOrEmpty(error.Type)
+        || !string.IsNullOrEmpty(error.Code);
+
+    private static T? TryDeserialize<T>(string body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> typeInfo)
+        where T : class
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(body, typeInfo);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static async ValueTask<T> DeserializeAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)

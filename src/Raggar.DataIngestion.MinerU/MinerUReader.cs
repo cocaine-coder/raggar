@@ -26,6 +26,13 @@ public sealed class MinerUReaderOptions
     /// <summary>File name sent to MinerU. Defaults to the identifier's file name, with an
     /// extension inferred from the media type when it has none.</summary>
     public string? FileName { get; set; }
+
+    /// <summary>
+    /// Largest inline (base64) payload the server accepts before the reader switches to a
+    /// multipart upload. Defaults to 1 MiB, which is the server's own <c>max_inline_bytes</c>;
+    /// real PDFs are almost always bigger, so the multipart path is the normal one.
+    /// </summary>
+    public int MaxInlineBytes { get; set; } = 1024 * 1024;
 }
 
 /// <summary>
@@ -74,20 +81,12 @@ public sealed class MinerUReader : IngestionDocumentReader
         using var buffer = new MemoryStream();
         await source.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
 
+        byte[] bytes = buffer.ToArray();
+        string fileName = _options.FileName ?? GuessFileName(identifier, mediaType);
+
         var request = new ParseRequest
         {
-            Files =
-            [
-                new JobFileEntry
-                {
-                    Source = new InlineSource
-                    {
-                        Name = _options.FileName ?? GuessFileName(identifier, mediaType),
-                        Data = Convert.ToBase64String(buffer.ToArray()),
-                    },
-                    PageRange = _options.PageRange,
-                },
-            ],
+            PageRange = _options.PageRange,
             Tier = _options.Tier,
             OcrMode = _options.OcrMode,
 
@@ -96,9 +95,36 @@ public sealed class MinerUReader : IngestionDocumentReader
             OutputFormats = [OutputFormat.Zip],
         };
 
-        MinerUParseResult result = await _client
-            .FileParseAsync(request, ResponseFormat.Zip, _options.WaitTimeoutSeconds, cancellationToken)
-            .ConfigureAwait(false);
+        MinerUParseResult result;
+
+        // Inline sources are capped (max_inline_bytes, 1 MiB by default) — every real PDF is
+        // bigger, so the multipart path is the normal one, not the fallback.
+        if (Convert.ToBase64String(bytes).Length > _options.MaxInlineBytes)
+        {
+            result = await _client
+                .FileParseMultipartAsync(
+                    [new ParseFileUpload(fileName, bytes, mediaType)],
+                    request,
+                    ResponseFormat.Zip,
+                    _options.WaitTimeoutSeconds,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            request.Files =
+            [
+                new JobFileEntry
+                {
+                    Source = new InlineSource { Name = fileName, Data = Convert.ToBase64String(bytes) },
+                    PageRange = _options.PageRange,
+                },
+            ];
+
+            result = await _client
+                .FileParseAsync(request, ResponseFormat.Zip, _options.WaitTimeoutSeconds, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         byte[] archive = result.ZipContent
             ?? throw new InvalidOperationException(

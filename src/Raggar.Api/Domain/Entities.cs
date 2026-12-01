@@ -141,6 +141,9 @@ public sealed class QueryLog : ITenantOwned
     public Guid SpaceId { get; set; }
     public required string Query { get; set; }
 
+    /// <summary>The standalone question actually retrieved against, when it differed from <see cref="Query"/>.</summary>
+    public string? Rewritten { get; set; }
+
     /// <summary>Chunk ids that were put in front of the model, best first, as JSON.</summary>
     public string? HitKeys { get; set; }
 

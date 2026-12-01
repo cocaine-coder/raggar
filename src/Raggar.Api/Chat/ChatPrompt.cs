@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Extensions.AI;
 using Raggar.Api.Retrieval;
 using Raggar.Retrieval;
 
@@ -40,6 +41,131 @@ public static class ChatPrompt
 
         builder.Append("问题：").Append(query);
         return builder.ToString();
+    }
+
+    /// <summary>
+    /// Builds the message list: system prompt, the recent turns the client sent, then this turn.
+    /// </summary>
+    /// <remarks>
+    /// History is trimmed from the oldest end by character budget rather than turn count, because a
+    /// turn can be a word or a page. Roles the API does not accept are dropped instead of being
+    /// forwarded: a client that invents <c>system</c> turns could otherwise rewrite the grounding
+    /// instructions and, from there, the answer.
+    /// </remarks>
+    public static IReadOnlyList<ChatMessage> BuildMessages(
+        string systemPrompt,
+        IReadOnlyList<ChatTurn>? history,
+        string userMessage,
+        int maxHistoryCharacters = 4000)
+    {
+        var messages = new List<ChatMessage> { new(ChatRole.System, systemPrompt) };
+
+        if (history is { Count: > 0 })
+        {
+            var kept = new List<ChatMessage>();
+            int budget = maxHistoryCharacters;
+
+            for (int i = history.Count - 1; i >= 0; i--)
+            {
+                ChatTurn turn = history[i];
+                if (string.IsNullOrWhiteSpace(turn.Content))
+                {
+                    continue;
+                }
+
+                ChatRole? role = turn.Role?.ToLowerInvariant() switch
+                {
+                    "user" => ChatRole.User,
+                    "assistant" => ChatRole.Assistant,
+                    _ => null,
+                };
+
+                if (role is not { } resolvedRole)
+                {
+                    continue;
+                }
+
+                if (turn.Content.Length > budget)
+                {
+                    break;
+                }
+
+                budget -= turn.Content.Length;
+                kept.Insert(0, new ChatMessage(resolvedRole, turn.Content));
+            }
+
+            messages.AddRange(kept);
+        }
+
+        messages.Add(new ChatMessage(ChatRole.User, userMessage));
+        return messages;
+    }
+
+    /// <summary>
+    /// Builds the prompt that turns a follow-up into a standalone question.
+    /// </summary>
+    /// <remarks>
+    /// Retrieval sees a single string, so a follow-up has to be restated before it can be searched.
+    /// Only the last few turns are included: the rewrite needs the topic, not the whole
+    /// conversation, and a long prompt here costs the same as a long answer.
+    /// </remarks>
+    public static string BuildRewriteMessage(IReadOnlyList<ChatTurn> history, string query, int maxTurns = 4)
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine("把下面的追问改写成可以独立检索的问题。");
+        builder.AppendLine("只输出问题本身，不要解释，不要加引号或编号。");
+        builder.AppendLine();
+
+        int start = Math.Max(0, history.Count - maxTurns);
+        for (int i = start; i < history.Count; i++)
+        {
+            ChatTurn turn = history[i];
+            if (string.IsNullOrWhiteSpace(turn.Content))
+            {
+                continue;
+            }
+
+            builder.Append(turn.Role?.ToLowerInvariant() == "assistant" ? "助手：" : "用户：")
+                   .AppendLine(turn.Content.Trim());
+        }
+
+        builder.Append("追问：").Append(query.Trim());
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// Cleans up whatever the model returned for a rewrite, or null when nothing usable came back.
+    /// </summary>
+    /// <remarks>
+    /// Models answer with quotes, a lead-in like "改写后：", or several lines. Only the first
+    /// non-empty line is kept, because a rewrite that spills into an explanation would be searched
+    /// as prose.
+    /// </remarks>
+    public static string? SanitizeRewrite(string? rewrite, int maxChars = 200)
+    {
+        if (string.IsNullOrWhiteSpace(rewrite))
+        {
+            return null;
+        }
+
+        string line = rewrite
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault() ?? string.Empty;
+
+        int colon = line.IndexOfAny(['：', ':']);
+        if (colon >= 0 && colon + 1 < line.Length && line.Length - colon < maxChars)
+        {
+            line = line[(colon + 1)..];
+        }
+
+        line = line.Trim().Trim('\"', '\'', '「', '」', '“', '”', '*').Trim();
+
+        if (line.Length == 0)
+        {
+            return null;
+        }
+
+        return line.Length <= maxChars ? line : line[..maxChars];
     }
 
     /// <summary>The citation list, numbered exactly as the prompt numbered the blocks.</summary>

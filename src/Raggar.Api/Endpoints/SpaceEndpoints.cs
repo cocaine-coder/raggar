@@ -27,9 +27,10 @@ public static class SpaceEndpoints
 
     public static IEndpointRouteBuilder MapSpaceEndpoints(this IEndpointRouteBuilder app)
     {
-        RouteGroupBuilder spaces = app.MapGroup("/api/spaces").RequireAuthorization();
+        RouteGroupBuilder spaces = app.MapGroup("/api/spaces").RequireAuthorization().RequireRateLimiting("api");
 
         spaces.MapGet("/", ListSpacesAsync);
+        spaces.MapGet("/{spaceId:guid}", GetSpaceAsync);
         spaces.MapPost("/", CreateSpaceAsync);
         spaces.MapPost("/{spaceId:guid}/documents", UploadDocumentAsync).DisableAntiforgery();
         spaces.MapGet("/{spaceId:guid}/documents", ListDocumentsAsync);
@@ -37,7 +38,8 @@ public static class SpaceEndpoints
         spaces.MapPost("/{spaceId:guid}/reindex", ReindexAsync);
         spaces.MapPost("/{spaceId:guid}/evaluate", EvaluateAsync);
 
-        app.MapGet("/api/jobs/{jobId:guid}", GetJobAsync).RequireAuthorization();
+        app.MapDelete("/api/documents/{documentId:guid}", DeleteDocumentAsync).RequireAuthorization().RequireRateLimiting("api");
+        app.MapGet("/api/jobs/{jobId:guid}", GetJobAsync).RequireAuthorization().RequireRateLimiting("api");
 
         return app;
     }
@@ -53,6 +55,57 @@ public static class SpaceEndpoints
             .ConfigureAwait(false);
 
         return Results.Ok(spaces);
+    }
+
+    private static async Task<IResult> GetSpaceAsync(
+        Guid spaceId,
+        RaggarDbContext dbContext,
+        CancellationToken cancellationToken)
+    {
+        var space = await dbContext.Spaces
+            .Where(candidate => candidate.Id == spaceId)
+            .Select(candidate => new SpaceResponse(
+                candidate.Id, candidate.Name, candidate.EmbeddingModel, candidate.Dimensions,
+                candidate.MaxTokens, candidate.OverlapTokens, candidate.TopK, candidate.RerankCap))
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return space is null ? Results.NotFound() : Results.Ok(space);
+    }
+
+    private static async Task<IResult> DeleteDocumentAsync(
+        Guid documentId,
+        RaggarDbContext dbContext,
+        CancellationToken cancellationToken)
+    {
+        Document? document = await dbContext.Documents
+            .FirstOrDefaultAsync(candidate => candidate.Id == documentId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (document is null)
+        {
+            return Results.NotFound();
+        }
+
+        // Chunks go with the row (ON DELETE CASCADE). The uploaded file is removed afterwards:
+        // a leftover file costs disk, a leftover row costs correctness.
+        string? sourcePath = document.SourceUri;
+        dbContext.Documents.Remove(document);
+        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        if (!string.IsNullOrEmpty(sourcePath) && File.Exists(sourcePath))
+        {
+            try
+            {
+                File.Delete(sourcePath);
+            }
+            catch (IOException)
+            {
+                // Best effort: the document is gone from the index, which is what callers asked for.
+            }
+        }
+
+        return Results.NoContent();
     }
 
     private static async Task<IResult> CreateSpaceAsync(
@@ -253,12 +306,19 @@ public static class SpaceEndpoints
 
     private static async Task<IResult> ListDocumentsAsync(
         Guid spaceId,
+        int? limit,
+        int? offset,
         RaggarDbContext dbContext,
         CancellationToken cancellationToken)
     {
+        int take = Math.Clamp(limit ?? 50, 1, 200);
+        int skip = Math.Max(offset ?? 0, 0);
+
         var documents = await dbContext.Documents
             .Where(document => document.SpaceId == spaceId)
             .OrderByDescending(document => document.CreatedAt)
+            .Skip(skip)
+            .Take(take)
             .Select(document => new
             {
                 document.Id,

@@ -13,12 +13,18 @@ namespace Raggar.Api.Endpoints;
 /// </remarks>
 public static class ChatEndpoints
 {
-    public sealed record ChatRequest(string Query, int? TopK, bool Stream);
+    /// <summary>
+    /// <c>History</c> carries earlier turns. Conversation state is not stored server-side: a chat is
+    /// short-lived and the client already has the transcript, so keeping it here would add a table,
+    /// a lifecycle and a privacy surface for no gain.
+    /// </summary>
+    public sealed record ChatRequest(string Query, int? TopK, bool Stream, IReadOnlyList<ChatTurn>? History);
 
     public static IEndpointRouteBuilder MapChatEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/spaces/{spaceId:guid}/chat", HandleAsync)
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .RequireRateLimiting("chat");
 
         return app;
     }
@@ -37,7 +43,7 @@ public static class ChatEndpoints
         if (!request.Stream)
         {
             ChatAnswer answer = await chatService
-                .AnswerAsync(spaceId, request.Query, request.TopK, cancellationToken)
+                .AnswerAsync(spaceId, request.Query, request.TopK, request.History, cancellationToken)
                 .ConfigureAwait(false);
 
             return Results.Ok(answer);
@@ -60,7 +66,7 @@ public static class ChatEndpoints
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await foreach (ChatStreamEvent streamEvent in chatService
-            .StreamAsync(spaceId, request.Query, request.TopK, cancellationToken)
+            .StreamAsync(spaceId, request.Query, request.TopK, request.History, cancellationToken)
             .ConfigureAwait(false))
         {
             yield return new SseItem<ChatStreamEvent>(streamEvent, streamEvent.Type);

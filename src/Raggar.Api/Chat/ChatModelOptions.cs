@@ -37,6 +37,20 @@ public sealed class ChatModelOptions
     /// </remarks>
     public double MinRerankScore { get; set; } = -2;
 
+    /// <summary>
+    /// Rewrite a follow-up into a standalone question before retrieving.
+    /// </summary>
+    /// <remarks>
+    /// Retrieval sees one string. A follow-up like "具体步骤呢？" matches nothing on its own, so
+    /// without this every conversation dies on its second turn. The cost is one small model call
+    /// per follow-up; the alternative — concatenating history into the query — makes the vector
+    /// search muddier rather than clearer.
+    /// </remarks>
+    public bool RewriteFollowUps { get; set; } = true;
+
+    /// <summary>Output budget for the rewrite call. A question is short; this keeps it cheap.</summary>
+    public int RewriteMaxTokens { get; set; } = 96;
+
     /// <summary>Instruction prepended to every conversation.</summary>
     public string SystemPrompt { get; set; } =
         "你是文档问答助手。只根据提供的资料回答，不要使用资料以外的知识。"

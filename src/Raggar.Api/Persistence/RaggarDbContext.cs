@@ -123,6 +123,7 @@ public sealed class RaggarDbContext(DbContextOptions<RaggarDbContext> options) :
             entity.ToTable("query_logs");
             entity.HasKey(log => log.Id);
             entity.Property(log => log.TenantId).HasMaxLength(64);
+            entity.Property(log => log.Rewritten).HasMaxLength(1000);
             entity.Property(log => log.HitKeys).HasColumnType("jsonb");
             entity.Property(log => log.RerankScores).HasColumnType("jsonb");
             // Explicit, because the convention would produce latency_milliseconds and the script

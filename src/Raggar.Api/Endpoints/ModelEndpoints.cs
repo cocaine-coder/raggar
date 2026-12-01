@@ -34,7 +34,7 @@ public static class ModelEndpoints
 
     public static IEndpointRouteBuilder MapModelEndpoints(this IEndpointRouteBuilder app)
     {
-        RouteGroupBuilder models = app.MapGroup("/api/models").RequireAuthorization();
+        RouteGroupBuilder models = app.MapGroup("/api/models").RequireAuthorization().RequireRateLimiting("api");
 
         models.MapGet("/", ListAsync);
         models.MapPut("/{id}", UpdateAsync);

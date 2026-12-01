@@ -24,6 +24,9 @@ public sealed record ChatAnswer(
 /// <summary>One event in a streamed answer: either a text delta or the final summary.</summary>
 public sealed record ChatStreamEvent(string Type, string? Text, ChatAnswer? Final);
 
+/// <summary>One earlier turn as the API receives it.</summary>
+public sealed record ChatTurn(string Role, string Content);
+
 /// <summary>
 /// Answers a question from the space's own documents.
 /// </summary>
@@ -47,10 +50,17 @@ public sealed class ChatService(
     ILogger<ChatService> logger)
 {
     /// <summary>Answers without streaming.</summary>
-    public async Task<ChatAnswer> AnswerAsync(Guid spaceId, string query, int? topK, CancellationToken cancellationToken)
+    public async Task<ChatAnswer> AnswerAsync(
+        Guid spaceId,
+        string query,
+        int? topK,
+        IReadOnlyList<ChatTurn>? history,
+        CancellationToken cancellationToken)
     {
         long started = Environment.TickCount64;
-        Prepared prepared = await PrepareAsync(spaceId, query, topK, cancellationToken).ConfigureAwait(false);
+        IChatClient chatClient = await models.ChatAsync(cancellationToken).ConfigureAwait(false);
+        Prepared prepared = await PrepareAsync(spaceId, query, topK, history, chatClient, cancellationToken)
+            .ConfigureAwait(false);
 
         if (!prepared.Answerable)
         {
@@ -58,7 +68,6 @@ public sealed class ChatService(
                 .ConfigureAwait(false) with { Citations = [] };
         }
 
-        IChatClient chatClient = await models.ChatAsync(cancellationToken).ConfigureAwait(false);
         ChatResponse response = await chatClient
             .GetResponseAsync(prepared.Messages, RequestOptions(), cancellationToken)
             .ConfigureAwait(false);
@@ -72,10 +81,13 @@ public sealed class ChatService(
         Guid spaceId,
         string query,
         int? topK,
+        IReadOnlyList<ChatTurn>? history,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
     {
         long started = Environment.TickCount64;
-        Prepared prepared = await PrepareAsync(spaceId, query, topK, cancellationToken).ConfigureAwait(false);
+        IChatClient chatClient = await models.ChatAsync(cancellationToken).ConfigureAwait(false);
+        Prepared prepared = await PrepareAsync(spaceId, query, topK, history, chatClient, cancellationToken)
+            .ConfigureAwait(false);
 
         if (!prepared.Answerable)
         {
@@ -87,7 +99,6 @@ public sealed class ChatService(
         }
 
         var builder = new StringBuilder();
-        IChatClient chatClient = await models.ChatAsync(cancellationToken).ConfigureAwait(false);
 
         await foreach (ChatResponseUpdate update in chatClient
             .GetStreamingResponseAsync(prepared.Messages, RequestOptions(), cancellationToken)
@@ -111,10 +122,19 @@ public sealed class ChatService(
         yield return new ChatStreamEvent("done", null, final);
     }
 
-    private async Task<Prepared> PrepareAsync(Guid spaceId, string query, int? topK, CancellationToken cancellationToken)
+    private async Task<Prepared> PrepareAsync(
+        Guid spaceId,
+        string query,
+        int? topK,
+        IReadOnlyList<ChatTurn>? history,
+        IChatClient chatClient,
+        CancellationToken cancellationToken)
     {
+        string searchQuery = await ResolveSearchQueryAsync(chatClient, query, history, cancellationToken)
+            .ConfigureAwait(false);
+
         SearchOutcome outcome = await searchService
-            .SearchAsync(spaceId, query, topK, cancellationToken)
+            .SearchAsync(spaceId, searchQuery, topK, cancellationToken)
             .ConfigureAwait(false);
 
         var references = new Dictionary<string, ChunkRef>(StringComparer.Ordinal);
@@ -139,13 +159,50 @@ public sealed class ChatService(
         IReadOnlyList<Citation> citations = ChatPrompt.ToCitations(context, references);
         bool answerable = ChatPrompt.IsAnswerable(outcome.Response, options.MinRerankScore);
 
-        var messages = new List<ChatMessage>
-        {
-            new(ChatRole.System, options.SystemPrompt),
-            new(ChatRole.User, ChatPrompt.BuildUserMessage(query, context, references)),
-        };
+        IReadOnlyList<ChatMessage> messages = ChatPrompt.BuildMessages(
+            options.SystemPrompt,
+            history,
+            ChatPrompt.BuildUserMessage(query, context, references));
 
-        return new Prepared(spaceId, query, outcome, context, citations, messages, answerable);
+        return new Prepared(spaceId, query, searchQuery, outcome, context, citations, messages, answerable);
+    }
+
+    /// <summary>
+    /// Turns a follow-up into a standalone question, or returns the original when there is nothing
+    /// to resolve.
+    /// </summary>
+    /// <remarks>
+    /// Failure here falls back to the typed query instead of failing the turn: a follow-up that is
+    /// searched verbatim answers worse, while an exception answers nothing.
+    /// </remarks>
+    private async Task<string> ResolveSearchQueryAsync(
+        IChatClient chatClient,
+        string query,
+        IReadOnlyList<ChatTurn>? history,
+        CancellationToken cancellationToken)
+    {
+        if (!options.RewriteFollowUps || history is not { Count: > 0 })
+        {
+            return query;
+        }
+
+        try
+        {
+            ChatResponse response = await chatClient.GetResponseAsync(
+                [
+                    new ChatMessage(ChatRole.System, "你负责把追问改写成可以独立检索的问题。只输出问题本身。"),
+                    new ChatMessage(ChatRole.User, ChatPrompt.BuildRewriteMessage(history, query)),
+                ],
+                new ChatOptions { MaxOutputTokens = options.RewriteMaxTokens, Temperature = 0 },
+                cancellationToken).ConfigureAwait(false);
+
+            return ChatPrompt.SanitizeRewrite(response.Text) ?? query;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Follow-up rewrite failed; searching the typed query instead.");
+            return query;
+        }
     }
 
     private ChatOptions RequestOptions() => new()
@@ -169,6 +226,9 @@ public sealed class ChatService(
                 ?? throw new InvalidOperationException("Logging a query requires a tenant."),
             SpaceId = prepared.SpaceId,
             Query = prepared.Query,
+            Rewritten = string.Equals(prepared.SearchQuery, prepared.Query, StringComparison.Ordinal)
+                ? null
+                : prepared.SearchQuery,
             HitKeys = JsonSerializer.Serialize(prepared.Search.Response.Hits.Select(hit => hit.ChunkId.ToString("D"))),
             RerankScores = JsonSerializer.Serialize(prepared.Search.Response.Hits.Select(hit => hit.RerankScore)),
             HitCount = prepared.Search.Response.Hits.Count,
@@ -201,6 +261,7 @@ public sealed class ChatService(
     private sealed record Prepared(
         Guid SpaceId,
         string Query,
+        string SearchQuery,
         SearchOutcome Search,
         AssembledContext Context,
         IReadOnlyList<Citation> Citations,

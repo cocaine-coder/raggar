@@ -18,6 +18,7 @@ using Raggar.DataIngestion.MinerU;
 using Raggar.DataIngestion.Routing;
 using Raggar.Rerank;
 using System.ClientModel;
+using System.Threading.RateLimiting;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -134,6 +135,25 @@ builder.Services.AddSingleton<ModelCatalog>();
 builder.Services.AddSingleton<ModelClientCache>();
 builder.Services.AddSingleton<ModelRuntime>();
 
+// Per-tenant token buckets: one policy for ordinary calls, a tighter one for chat, which costs a
+// 27B model call per request. Partitioned by the tenant claim so one noisy tenant cannot spend
+// another tenant's budget.
+int apiPerMinute = configuration.GetValue("Limits:ApiPerMinute", 120);
+int chatPerMinute = configuration.GetValue("Limits:ChatPerMinute", 20);
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("api", http => RateLimitPartition.GetTokenBucketLimiter(
+        Partition(http),
+        _ => Bucket(apiPerMinute)));
+
+    options.AddPolicy("chat", http => RateLimitPartition.GetTokenBucketLimiter(
+        Partition(http),
+        _ => Bucket(chatPerMinute)));
+});
+
 builder.Services.AddHostedService<SchemaMigrator>();
 builder.Services.AddHostedService<ModelCatalogSeeder>();
 builder.Services.AddHostedService<SearchBackendValidator>();
@@ -142,6 +162,8 @@ builder.Services.AddHostedService<DevSeeder>();
 WebApplication app = builder.Build();
 
 app.UseAuthentication();
+// After authentication, because the partition key is the tenant claim.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTimeOffset.UtcNow }))
@@ -153,3 +175,17 @@ app.MapChatEndpoints();
 app.MapModelEndpoints();
 
 app.Run();
+
+static string Partition(HttpContext http) =>
+    http.User.FindFirst(TenantScope.TenantClaim)?.Value
+    ?? http.Connection.RemoteIpAddress?.ToString()
+    ?? "anonymous";
+
+static TokenBucketRateLimiterOptions Bucket(int perMinute) => new()
+{
+    TokenLimit = perMinute,
+    TokensPerPeriod = perMinute,
+    ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+    QueueLimit = 0,
+    AutoReplenishment = true,
+};

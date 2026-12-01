@@ -158,6 +158,30 @@ public sealed class QueryLog : ITenantOwned
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+/// <summary>
+/// One conversation with the agent, including its serialized session.
+/// </summary>
+/// <remarks>
+/// The session is the conversation's memory: Agent Framework keeps history there, and it is only
+/// ever read and written by this server. Clients get an id, never the state itself.
+/// </remarks>
+public sealed class Conversation : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public required string TenantId { get; set; }
+    public Guid SpaceId { get; set; }
+
+    /// <summary>Serialized <c>AgentSession</c>.</summary>
+    public string? Session { get; set; }
+
+    /// <summary>Last few exchanges as text, used only to rewrite follow-ups into search queries.</summary>
+    public string? RecentTurns { get; set; }
+
+    public int MessageCount { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 /// <summary>Anything that must never cross a tenant boundary, enforced by <c>RaggarDbContext</c>.</summary>
 public interface ITenantOwned
 {

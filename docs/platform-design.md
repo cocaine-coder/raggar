@@ -481,7 +481,7 @@ token 计数用估算器（CJK 1 token/字，其余 4 字符/token），可替�
 
 ## 10. 阶段划分
 
-**P0（完成 2026-12-01）**
+### P0（完成 2026-12-01）
 tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → 路由解析 → 切块 → embed → 写
 + `/search` 两路召回 + RRF + rerank，返回带页码/上下文的 hits
 
@@ -491,7 +491,7 @@ tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → 路由解析 �
 - 语料里没有的「含水率」→ 三块 rerank 全负（-7.9 ~ -9.6），可当"无答案"阈值
 - 两个关键词后端（PgRoonga / tsvector）前 3 名一致
 
-**P1（完成 2026-12-01）**
+### P1（完成 2026-12-01）
 两路召回 + RRF + rerank + `ContextAssembler` + `IChatClient` + SSE + `query_logs`
 
 实测（同一篇 PDF，6 块）：
@@ -505,7 +505,7 @@ tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → 路由解析 �
 所以 `Chat:MinRerankScore` 默认 **-2**（守在 0 会把绕一点的正确问题误拒）。P2 该按空间从
 `query_logs` 校准，而不是用全局常数。
 
-**P2（完成 2026-12-01）**
+### P2（完成 2026-12-01）
 - **版本化迁移**：`schema_versions` + `Migrations/NNN_*.sql`，每个脚本在事务里跑并在 `schema_versions` 记一行。
   取代原来的 `CREATE TABLE IF NOT EXISTS` —— 那个**改不了已有的表**：改列名静默无效果，只会在运行时
   变成 INSERT 报 `42703`（真踩到过）。
@@ -516,7 +516,7 @@ tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → 路由解析 �
 - **模型目录**：`model_configs` 表 + `GET/PUT /api/models`，客户端按配置指纹缓存；改行后 1s 内生效。
   实测：把 rerank 的 `baseUrl` 改成死端口 → `degraded=true`、`rerank=null` 但**仍返回结果**（优雅降级），改回即恢复。
 
-**P3（进行中 2026-12-01）**
+### P3（进行中 2026-12-01）
 - ✅ **按租户限流**：`api` 120/min、`chat` 20/min，令牌桶按 tenant claim 分区（实测 24 连击 → 5 个 429）。
 - ✅ **作业重试 + 退避**：`attempts`/`available_at`，失败回到 `queued` 并延迟 `RetryDelaySeconds × attempt`，
   超过 `Jobs:MaxAttempts`（默认 3）才终态 failed。实测轨迹：失败→重排(2)→失败→3→failed。

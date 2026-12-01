@@ -48,8 +48,16 @@ public sealed class ChatModelOptions
     /// </remarks>
     public bool RewriteFollowUps { get; set; } = true;
 
-    /// <summary>Output budget for the rewrite call. A question is short; this keeps it cheap.</summary>
-    public int RewriteMaxTokens { get; set; } = 96;
+    /// <summary>
+    /// Output budget for the rewrite call.
+    /// </summary>
+    /// <remarks>
+    /// Measured, not guessed: with 96 tokens this deployment's model spent the entire budget on
+    /// reasoning and returned an empty answer (finish reason "length", text length 0), so every
+    /// follow-up silently searched its own bare wording. Reasoning models need room to think before
+    /// they say anything.
+    /// </remarks>
+    public int RewriteMaxTokens { get; set; } = 512;
 
     /// <summary>Instruction prepended to every conversation.</summary>
     public string SystemPrompt { get; set; } =

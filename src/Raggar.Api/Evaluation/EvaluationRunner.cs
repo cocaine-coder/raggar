@@ -1,10 +1,28 @@
+using Microsoft.EntityFrameworkCore;
+using Raggar.Api.Persistence;
 using Raggar.Api.Retrieval;
 using Raggar.Evaluation;
 
 namespace Raggar.Api.Evaluation;
 
-/// <summary>One case as the API accepts it: a question and the chunk ids that answer it.</summary>
-public sealed record EvaluationCaseRequest(string Query, IReadOnlyList<string> RelevantKeys, string? Id);
+/// <summary>
+/// Where an answer lives, expressed in something that survives a reindex.
+/// </summary>
+/// <remarks>
+/// Chunk ids are regenerated every time a document is re-ingested, so a corpus written against them
+/// goes stale the first time chunking is tuned — which is exactly when it is needed. A document and
+/// a page range stays true.
+/// </remarks>
+public sealed record RelevantSpan(string? DocumentName, int FromPage, int ToPage);
+
+/// <summary>
+/// One case as the API accepts it: a question, plus either chunk ids or page spans that answer it.
+/// </summary>
+public sealed record EvaluationCaseRequest(
+    string Query,
+    IReadOnlyList<string>? RelevantKeys,
+    IReadOnlyList<RelevantSpan>? Relevant,
+    string? Id);
 
 /// <summary>What the caller gets back: the metrics plus the misses worth looking at.</summary>
 public sealed record EvaluationResponse(
@@ -34,7 +52,7 @@ public sealed record MissedCase(string Query, int FirstRelevantRank, int Retriev
 /// nobody asked.
 /// </para>
 /// </remarks>
-public sealed class EvaluationRunner(SearchService searchService)
+public sealed class EvaluationRunner(SearchService searchService, RaggarDbContext dbContext)
 {
     public async Task<EvaluationResponse> RunAsync(
         Guid spaceId,
@@ -52,10 +70,14 @@ public sealed class EvaluationRunner(SearchService searchService)
                 .SearchAsync(spaceId, testCase.Query, k, cancellationToken)
                 .ConfigureAwait(false);
 
+            IReadOnlyList<string> relevant = testCase.RelevantKeys is { Count: > 0 }
+                ? testCase.RelevantKeys
+                : await ResolveSpansAsync(spaceId, testCase.Relevant, cancellationToken).ConfigureAwait(false);
+
             outcomes.Add(new QueryOutcome(
                 testCase.Query,
                 [.. outcome.Response.Hits.Select(hit => hit.ChunkId.ToString("D"))],
-                testCase.RelevantKeys));
+                relevant));
         }
 
         EvaluationReport report = Evaluator.Evaluate(outcomes, k);
@@ -75,5 +97,35 @@ public sealed class EvaluationRunner(SearchService searchService)
             report.Mrr,
             report.NdcgAtK,
             missed);
+    }
+
+    /// <summary>Turns page spans into the chunk ids that currently hold those pages.</summary>
+    private async Task<IReadOnlyList<string>> ResolveSpansAsync(
+        Guid spaceId,
+        IReadOnlyList<RelevantSpan>? spans,
+        CancellationToken cancellationToken)
+    {
+        if (spans is not { Count: > 0 })
+        {
+            return [];
+        }
+
+        var ids = new List<string>();
+        foreach (RelevantSpan span in spans)
+        {
+            List<Guid> found = await dbContext.Chunks
+                .Where(chunk => chunk.SpaceId == spaceId
+                    && chunk.Page >= span.FromPage
+                    && chunk.Page <= span.ToPage)
+                .Where(chunk => span.DocumentName == null || dbContext.Documents
+                    .Any(document => document.Id == chunk.DocumentId && document.Name == span.DocumentName))
+                .Select(chunk => chunk.Id)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            ids.AddRange(found.Select(id => id.ToString("D")));
+        }
+
+        return ids;
     }
 }

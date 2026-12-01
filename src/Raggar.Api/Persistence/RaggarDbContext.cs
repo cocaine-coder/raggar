@@ -35,6 +35,8 @@ public sealed class RaggarDbContext(DbContextOptions<RaggarDbContext> options) :
 
     public DbSet<QueryLog> QueryLogs => Set<QueryLog>();
 
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+
     public DbSet<Models.ModelConfig> ModelConfigs => Set<Models.ModelConfig>();
 
     /// <summary>
@@ -116,6 +118,17 @@ public sealed class RaggarDbContext(DbContextOptions<RaggarDbContext> options) :
             entity.Ignore(config => config.Fingerprint);
             entity.HasIndex(config => new { config.Kind, config.Enabled });
             // No query filter: the catalog describes the deployment, not one tenant's data.
+        });
+
+        modelBuilder.Entity<Conversation>(entity =>
+        {
+            entity.ToTable("conversations");
+            entity.HasKey(conversation => conversation.Id);
+            entity.Property(conversation => conversation.TenantId).HasMaxLength(64);
+            entity.Property(conversation => conversation.Session).HasColumnType("text");
+            entity.Property(conversation => conversation.RecentTurns).HasColumnType("jsonb");
+            entity.HasIndex(conversation => new { conversation.TenantId, conversation.SpaceId, conversation.UpdatedAt });
+            entity.HasQueryFilter(conversation => CurrentTenantId == "" || conversation.TenantId == CurrentTenantId);
         });
 
         modelBuilder.Entity<QueryLog>(entity =>

@@ -14,6 +14,7 @@
     <PackageVersion Include="MinimalApi.Extensions.EFCore" Version="1.0.3" />
     <PackageVersion Include="MinimalApi.Extensions.EFCore.Npgsql" Version="1.0.3" />
     <PackageVersion Include="MinimalApi.Extensions.Security" Version="1.0.3" />
+    <PackageVersion Include="Microsoft.Agents.AI" Version="1.28.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.Console" Version="1.21.0" />

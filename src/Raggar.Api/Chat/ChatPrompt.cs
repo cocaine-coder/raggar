@@ -6,6 +6,16 @@ using Raggar.Retrieval;
 namespace Raggar.Api.Chat;
 
 /// <summary>
+/// One earlier exchange as plain text.
+/// </summary>
+/// <remarks>
+/// This is not the conversation's history — the agent session owns that. It exists because
+/// follow-up rewriting needs the last turns as strings, and reading them back out of a serialized
+/// session would couple us to its shape.
+/// </remarks>
+public sealed record ChatTurn(string Role, string Content);
+
+/// <summary>
 /// Turns an assembled context into the prompt and the citation list.
 /// </summary>
 /// <remarks>
@@ -44,64 +54,6 @@ public static class ChatPrompt
     }
 
     /// <summary>
-    /// Builds the message list: system prompt, the recent turns the client sent, then this turn.
-    /// </summary>
-    /// <remarks>
-    /// History is trimmed from the oldest end by character budget rather than turn count, because a
-    /// turn can be a word or a page. Roles the API does not accept are dropped instead of being
-    /// forwarded: a client that invents <c>system</c> turns could otherwise rewrite the grounding
-    /// instructions and, from there, the answer.
-    /// </remarks>
-    public static IReadOnlyList<ChatMessage> BuildMessages(
-        string systemPrompt,
-        IReadOnlyList<ChatTurn>? history,
-        string userMessage,
-        int maxHistoryCharacters = 4000)
-    {
-        var messages = new List<ChatMessage> { new(ChatRole.System, systemPrompt) };
-
-        if (history is { Count: > 0 })
-        {
-            var kept = new List<ChatMessage>();
-            int budget = maxHistoryCharacters;
-
-            for (int i = history.Count - 1; i >= 0; i--)
-            {
-                ChatTurn turn = history[i];
-                if (string.IsNullOrWhiteSpace(turn.Content))
-                {
-                    continue;
-                }
-
-                ChatRole? role = turn.Role?.ToLowerInvariant() switch
-                {
-                    "user" => ChatRole.User,
-                    "assistant" => ChatRole.Assistant,
-                    _ => null,
-                };
-
-                if (role is not { } resolvedRole)
-                {
-                    continue;
-                }
-
-                if (turn.Content.Length > budget)
-                {
-                    break;
-                }
-
-                budget -= turn.Content.Length;
-                kept.Insert(0, new ChatMessage(resolvedRole, turn.Content));
-            }
-
-            messages.AddRange(kept);
-        }
-
-        messages.Add(new ChatMessage(ChatRole.User, userMessage));
-        return messages;
-    }
-
-    /// <summary>
     /// Builds the prompt that turns a follow-up into a standalone question.
     /// </summary>
     /// <remarks>
@@ -131,6 +83,24 @@ public static class ChatPrompt
 
         builder.Append("追问：").Append(query.Trim());
         return builder.ToString();
+    }
+
+    /// <summary>
+    /// A search query that needs no model call: the last question plus this follow-up.
+    /// </summary>
+    /// <remarks>
+    /// Used when the rewrite comes back empty — which reasoning models do whenever the output
+    /// budget is spent on thinking. Concatenation retrieves worse than a real rewrite, but far
+    /// better than searching "具体步骤呢？" on its own, which matches nothing at all.
+    /// </remarks>
+    public static string BuildFallbackQuery(IReadOnlyList<ChatTurn> recentTurns, string query)
+    {
+        ChatTurn? lastUserQuestion = recentTurns
+            .LastOrDefault(turn => string.Equals(turn.Role, "user", StringComparison.OrdinalIgnoreCase));
+
+        return lastUserQuestion is null || string.IsNullOrWhiteSpace(lastUserQuestion.Content)
+            ? query
+            : $"{lastUserQuestion.Content.Trim()} {query.Trim()}";
     }
 
     /// <summary>

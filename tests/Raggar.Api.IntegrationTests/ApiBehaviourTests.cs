@@ -162,6 +162,34 @@ public sealed class ApiBehaviourTests(ApiFixture fixture) : IClassFixture<ApiFix
     }
 
     [Fact]
+    public async Task Evaluation_can_be_annotated_by_page_instead_of_chunk_id()
+    {
+        if (!fixture.Enabled) return;
+
+        // Chunk ids change on every reindex; a page range does not, which is the point.
+        Guid spaceId = await fixture.SeedAsync(ApiFixture.TenantA, "page-eval", BiosChunks[0], BiosChunks[1]);
+        using HttpClient alpha = await fixture.ClientForAsync(ApiFixture.TenantA);
+
+        HttpResponseMessage response = await alpha.PostAsJsonAsync(
+            $"/api/spaces/{spaceId}/evaluate",
+            new
+            {
+                k = 5,
+                cases = new object[]
+                {
+                    new { query = "BIOS 更新的前提", relevant = new[] { new { fromPage = 1, toPage = 1 } } },
+                },
+            });
+
+        response.EnsureSuccessStatusCode();
+        EvaluationDto? report = await response.Content.ReadFromJsonAsync<EvaluationDto>();
+
+        Assert.NotNull(report);
+        Assert.Equal(1.0, report.RecallAtK, 3);
+        Assert.Empty(report.Missed);
+    }
+
+    [Fact]
     public async Task The_chat_rate_limit_returns_429()
     {
         if (!fixture.Enabled) return;

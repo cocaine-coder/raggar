@@ -1,4 +1,5 @@
 using Microsoft.Agents.AI;
+using Microsoft.Agents.AI.Compaction;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Raggar.Api.Models;
@@ -177,12 +178,33 @@ public sealed class ChatService(
             ChatPrompt.IsAnswerable(search.Response, options.MinRerankScore));
     }
 
-    private AIAgent CreateAgent(IChatClient chatClient, RetrievedContextProvider provider) => new ChatClientAgent(
-        chatClient,
-        new ChatClientAgentOptions
+    /// <summary>
+    /// Builds the answering agent.
+    /// </summary>
+    /// <remarks>
+    /// A harness agent, not a bare chat agent, for one concrete reason: compaction. A long
+    /// conversation with several cited blocks per turn eventually exceeds the window, and the
+    /// harness knows how to summarize what came before instead of failing or silently truncating.
+    /// The retrieved context still arrives through the provider.
+    /// </remarks>
+    private AIAgent CreateAgent(IChatClient chatClient, RetrievedContextProvider provider)
+    {
+        // MaxContextWindowTokens is marked [Experimental("MAAI001")]: the compaction budget may
+        // change shape. Suppressed here and only here, because compaction is the whole reason this
+        // uses a harness agent — if the API disappears, the fallback is a bare ChatClientAgent and
+        // an explicit manual trim, not a silent behaviour change.
+#pragma warning disable MAAI001
+        return chatClient.AsHarnessAgent(new HarnessAgentOptions
         {
             Name = "raggar",
             Description = "Answers questions about the documents of one knowledge space.",
+            // The budget alone does nothing: without a strategy the harness keeps every message.
+            // Measured — twenty turns went through uncompacted until this line existed.
+            CompactionStrategy = new ContextWindowCompactionStrategy(
+                options.MaxContextTokens,
+                options.MaxOutputTokens),
+            MaxContextWindowTokens = options.MaxContextTokens,
+            MaximumIterationsPerRequest = 4,
             ChatOptions = new ChatOptions
             {
                 Instructions = options.SystemPrompt,
@@ -191,6 +213,8 @@ public sealed class ChatService(
             },
             AIContextProviders = [provider],
         });
+#pragma warning restore MAAI001
+    }
 
     /// <summary>Persists the session, logs the query, and builds the response.</summary>
     private async Task<ChatAnswer> FinishAsync(

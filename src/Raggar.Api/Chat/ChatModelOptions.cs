@@ -24,6 +24,16 @@ public sealed class ChatModelOptions
     public int MaxContextCharacters { get; set; } = 6000;
 
     /// <summary>
+    /// Conversation budget, in tokens, before the harness compacts. Defaults to 30000.
+    /// </summary>
+    /// <remarks>
+    /// Well below the model's 262k window on purpose: a conversation that needs that much is
+    /// usually one that should have been summarized long ago, and every extra token is paid for on
+    /// every turn.
+    /// </remarks>
+    public int MaxContextTokens { get; set; } = 30_000;
+
+    /// <summary>
     /// Hits whose best rerank score is below this are treated as "not in the corpus", and the model
     /// is not called at all.
     /// </summary>

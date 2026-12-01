@@ -22,8 +22,17 @@ namespace Raggar.Api.Ingestion;
 /// passes through the same filters and guards as an HTTP request.
 /// </para>
 /// </remarks>
-public sealed class IngestionWorker(IServiceScopeFactory scopeFactory, ILogger<IngestionWorker> logger) : BackgroundService
+public sealed class IngestionWorker(
+    IServiceScopeFactory scopeFactory,
+    IConfiguration configuration,
+    ILogger<IngestionWorker> logger) : BackgroundService
 {
+    /// <summary>Claims allowed per job before it is marked failed for good.</summary>
+    private int MaxAttempts => configuration.GetValue("Jobs:MaxAttempts", 3);
+
+    /// <summary>Base delay between attempts; multiplied by the attempt number.</summary>
+    private int RetryDelaySeconds => configuration.GetValue("Jobs:RetryDelaySeconds", 30);
+
     private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan ErrorDelay = TimeSpan.FromSeconds(5);
 
@@ -77,9 +86,24 @@ public sealed class IngestionWorker(IServiceScopeFactory scopeFactory, ILogger<I
             {
                 case "reindex":
                     Guid spaceId = ReadGuid(job.Payload, "spaceId");
-                    int processed = await scope.ServiceProvider.GetRequiredService<Reindexer>()
+                    Reindexer.Summary summary = await scope.ServiceProvider.GetRequiredService<Reindexer>()
                         .RunAsync(spaceId, cancellationToken).ConfigureAwait(false);
-                    logger.LogInformation("Reindexed {Count} document(s) in space {SpaceId}.", processed, spaceId);
+
+                    logger.LogInformation(
+                        "Reindexed space {SpaceId}: {Processed} document(s), {Failed} failed.",
+                        spaceId,
+                        summary.Processed,
+                        summary.Failed);
+
+                    // A reindex where nothing succeeded must not report success: the retry logic and
+                    // the ready check both key off the job's status.
+                    if (summary.EverythingFailed)
+                    {
+                        throw new InvalidOperationException(
+                            $"All {summary.Processed} document(s) failed to reindex: "
+                            + string.Join(" | ", summary.Errors.Take(3)));
+                    }
+
                     break;
 
                 case "ingest":
@@ -97,8 +121,29 @@ public sealed class IngestionWorker(IServiceScopeFactory scopeFactory, ILogger<I
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogWarning(exception, "Job {JobId} ({Kind}) failed.", job.Id, job.Kind);
-            await FinishAsync(dbContext, job.Id, "failed", exception.Message, CancellationToken.None).ConfigureAwait(false);
+            bool retry = job.Attempts < MaxAttempts;
+            int delay = RetryDelaySeconds * job.Attempts;
+
+            logger.LogWarning(
+                exception,
+                "Job {JobId} ({Kind}) failed on attempt {Attempt}/{Max}; {Outcome}.",
+                job.Id,
+                job.Kind,
+                job.Attempts,
+                MaxAttempts,
+                retry ? $"retrying in {delay}s" : "giving up");
+
+            if (retry)
+            {
+                await RequeueAsync(dbContext, job.Id, exception.Message, delay, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                await FinishAsync(dbContext, job.Id, "failed", exception.Message, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+
             return true;
         }
     }
@@ -119,10 +164,11 @@ public sealed class IngestionWorker(IServiceScopeFactory scopeFactory, ILogger<I
                  WHERE id = (
                        SELECT id FROM jobs
                         WHERE status = 'queued'
+                          AND (available_at IS NULL OR available_at <= now())
                         ORDER BY created_at
                         FOR UPDATE SKIP LOCKED
                         LIMIT 1)
-                RETURNING id, tenant_id, kind, payload::text
+                RETURNING id, tenant_id, kind, payload::text, attempts
                 """;
 
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -135,7 +181,8 @@ public sealed class IngestionWorker(IServiceScopeFactory scopeFactory, ILogger<I
                 reader.GetGuid(0),
                 reader.GetString(1),
                 reader.GetString(2),
-                reader.GetString(3));
+                reader.GetString(3),
+                reader.GetInt32(4));
         }
         finally
         {
@@ -155,6 +202,21 @@ public sealed class IngestionWorker(IServiceScopeFactory scopeFactory, ILogger<I
             cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Puts the job back in the queue behind a delay, so a retry cannot spin the loop.</summary>
+    private static async Task RequeueAsync(
+        RaggarDbContext dbContext,
+        Guid jobId,
+        string error,
+        int delaySeconds,
+        CancellationToken cancellationToken)
+    {
+        // One interpolated string, not a concatenation: ExecuteSqlAsync takes a FormattableString
+        // so the values become parameters.
+        await dbContext.Database.ExecuteSqlAsync(
+            $"UPDATE jobs SET status = 'queued', error = {error}, finished_at = NULL, available_at = now() + ({delaySeconds} * interval '1 second') WHERE id = {jobId}",
+            cancellationToken).ConfigureAwait(false);
+    }
+
     private static Guid ReadDocumentId(string payload) => ReadGuid(payload, "documentId");
 
     private static Guid ReadGuid(string payload, string property)
@@ -165,5 +227,5 @@ public sealed class IngestionWorker(IServiceScopeFactory scopeFactory, ILogger<I
             : throw new InvalidOperationException($"Job payload has no {property}: {payload}");
     }
 
-    private sealed record ClaimedJob(Guid Id, string TenantId, string Kind, string Payload);
+    private sealed record ClaimedJob(Guid Id, string TenantId, string Kind, string Payload, int Attempts);
 }

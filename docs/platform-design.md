@@ -516,8 +516,14 @@ tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → 路由解析 �
 - **模型目录**：`model_configs` 表 + `GET/PUT /api/models`，客户端按配置指纹缓存；改行后 1s 内生效。
   实测：把 rerank 的 `baseUrl` 改成死端口 → `degraded=true`、`rerank=null` 但**仍返回结果**（优雅降级），改回即恢复。
 
-**P3（运维）**
-限流/配额、后台重建作业、可观测性（OTel）、备份、管理界面
+**P3（进行中 2026-12-01）**
+- ✅ **按租户限流**：`api` 120/min、`chat` 20/min，令牌桶按 tenant claim 分区（实测 24 连击 → 5 个 429）。
+- ✅ **作业重试 + 退避**：`attempts`/`available_at`，失败回到 `queued` 并延迟 `RetryDelaySeconds × attempt`，
+  超过 `Jobs:MaxAttempts`（默认 3）才终态 failed。实测轨迹：失败→重排(2)→失败→3→failed。
+- ✅ **深健康检查**：`/health` 只报活；`/health/ready` 查数据库 + pgvector + 当前关键词索引 + 队列积压，
+  返回逐项 JSON。积压/失败过多报 `Degraded`（不摘流量），数据库不通报 `Unhealthy`。
+- ✅ **集成测试**：9 个真库用例（见 §9.7）。
+- ⬜ 可观测性（OTel 追踪/指标）、备份与恢复演练、管理界面。
 
 ---
 

@@ -18,8 +18,15 @@ public sealed class Reindexer(
     IngestionRunner runner,
     ILogger<Reindexer> logger)
 {
-    /// <summary>Re-ingests the space's documents in order and returns how many were processed.</summary>
-    public async Task<int> RunAsync(Guid spaceId, CancellationToken cancellationToken)
+    /// <summary>What one reindex run achieved.</summary>
+    public sealed record Summary(int Processed, int Failed, IReadOnlyList<string> Errors)
+    {
+        /// <summary>True when nothing succeeded — the job should fail so it is retried and visible.</summary>
+        public bool EverythingFailed => Processed > 0 && Failed == Processed;
+    }
+
+    /// <summary>Re-ingests the space's documents in order.</summary>
+    public async Task<Summary> RunAsync(Guid spaceId, CancellationToken cancellationToken)
     {
         List<Guid> documentIds = await dbContext.Documents
             .Where(document => document.SpaceId == spaceId)
@@ -30,8 +37,11 @@ public sealed class Reindexer(
 
         if (documentIds.Count == 0)
         {
-            return 0;
+            return new Summary(0, 0, []);
         }
+
+        var errors = new List<string>();
+        int failed = 0;
 
         foreach (Guid documentId in documentIds)
         {
@@ -45,10 +55,12 @@ public sealed class Reindexer(
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
+                failed++;
+                errors.Add($"{documentId}: {exception.Message}");
                 logger.LogWarning(exception, "Reindex skipped document {DocumentId}: {Error}", documentId, exception.Message);
             }
         }
 
-        return documentIds.Count;
+        return new Summary(documentIds.Count, failed, errors);
     }
 }

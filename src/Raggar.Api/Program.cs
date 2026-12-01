@@ -7,6 +7,7 @@ using OpenAI;
 using Raggar.Api.Chat;
 using Raggar.Api.Domain;
 using Raggar.Api.Endpoints;
+using Raggar.Api.Health;
 using Raggar.Api.Ingestion;
 using Raggar.Api.Models;
 using Raggar.Api.Persistence;
@@ -156,6 +157,12 @@ builder.Services.AddRateLimiter(options =>
         _ => Bucket(HttpContextLimits(http, "Limits:ChatPerMinute", 20))));
 });
 
+// Liveness stays trivial; readiness gets the checks that matter (database, pgvector, keyword index,
+// ingestion backlog). A dead database should stop traffic, not restart the process.
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"])
+    .AddCheck<IngestionQueueHealthCheck>("ingestion-queue", tags: ["ready"]);
+
 builder.Services.AddHostedService<SchemaMigrator>();
 builder.Services.AddHostedService<ModelCatalogSeeder>();
 builder.Services.AddHostedService<SearchBackendValidator>();
@@ -172,6 +179,29 @@ app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTimeOffset.UtcNow }))
     .AllowAnonymous();
+
+app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    // JSON with per-check detail: "Healthy" alone does not say whether the database or the queue is
+    // the one that is unhappy.
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new
+        {
+            status = report.Status.ToString(),
+            durationMs = (long)report.TotalDuration.TotalMilliseconds,
+            checks = report.Entries.Select(entry => new
+            {
+                name = entry.Key,
+                status = entry.Value.Status.ToString(),
+                description = entry.Value.Description,
+                data = entry.Value.Data,
+            }),
+        });
+    },
+}).AllowAnonymous();
 
 app.MapAuthEndpoints();
 app.MapSpaceEndpoints();

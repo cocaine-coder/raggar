@@ -22,7 +22,6 @@ RAG 相关库的集合。目前只有一块：**rerank 的 HTTP 客户端**（�
 | `Raggar.Retrieval` | `ReciprocalRankFusion` + `RetrievalPipeline`（零外部依赖） |
 | `Raggar.DataIngestion.MinerU` | `MinerUReader`（文档→`IngestionDocument`）+ `MinerUContentListReader`（产物→`IngestionDocument`） |
 | `Raggar.Clients.MinerU` | MinerU HTTP 客户端（上传 / 解析 / 任务轮询 / 取回 zip） |
-| `Raggar.Filters` | 后端无关的过滤模型：多租户 / 空间 / ACL，渲染成 LINQ 谓词或你后端的查询 |
 | `Raggar.Evaluation` | recall@k / MRR / nDCG@k + JSON 语料 + `RetrievalPipeline` 评测 runner |
 
 ## 用法
@@ -344,29 +343,7 @@ zip 里按这个优先序找；一次请求多个文档时靠 `identifier` 匹�
 
 ## 多租户 / 空间过滤
 
-同一份过滤条件要同时约束向量库、关键词索引和权限校验 —— 在三个地方用三种方言各写一遍，就是数据泄露的起点。所以先把条件写成**数据**：
-
-```csharp
-using Raggar.Filters;
-
-Filter scope = Filter.ForTenant(tenantId, spaceIds);      // tenant_id = ? AND space_id IN (...)
-
-// 送进向量库的 LINQ 谓词
-var renderer = new ExpressionFilterRenderer<ChunkRecord>()
-    .Map("tenant_id", r => r.TenantId)
-    .Map("space_id", r => r.SpaceId)
-    .Map("page", r => r.Page);
-
-Expression<Func<ChunkRecord, bool>> predicate = scope.Render(renderer);
-// → new VectorSearchOptions<ChunkRecord> { Filter = predicate }
-```
-
-- **字段映射是显式的**（`Map("tenant_id", r => r.TenantId)`），不是按名字反射 —— 名字反射在裁剪/AOT 下会被裁掉，而且拼错要等到运行时
-- `In` 渲染成 OR 链而不是 `values.Contains(x)`：前者每个 provider 都翻译得了
-- **空列表 = 匹配零条**（fail-closed）。`ForTenant(tenant, [])` 不是"不限空间"，而是"什么也搜不到" —— 权限过滤要往关的方向失败
-- 同一个 `Filter` 树还能喂给你自己的 SQL/Qdrant 渲染器（实现 `IFilterRenderer<T>` 走一遍树即可）
-
-> ⚠ 过滤要快，字段必须建索引。官方 `VectorStoreWriter` 把 metadata 写成**非索引**数据字段（源码注释明说），所以现在这套过滤在官方 writer 写入的数据上是全表扫。要真正生效，得有一个自定义 writer 在 collection definition 里把这些字段标成 `IsIndexed` —— 这是下一步。
+过滤模型（`Filter` 树 + LINQ/后端渲染器）改在平台层实现，形状由平台的数据模型决定 —— 见 `docs/platform-design.md`。
 
 ## 评测
 

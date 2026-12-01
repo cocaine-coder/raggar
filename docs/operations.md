@@ -69,6 +69,26 @@ GET  /api/jobs/{jobId}            # status / attempts / error
 改了切片参数（`spaces.max_tokens`/`overlap_tokens`）或换了 embedding 模型后都要跑一次。
 单篇文档失败不会中断其余文档，但**全部失败会让作业终态失败**并进入重试。
 
+## 控制台（开发用）
+
+`/` 由 API 直接发布（`wwwroot/index.html` + `app.js`，无构建步骤）：
+
+- 右上：`X-Dev-Secret` + 租户 → 取 token；空间下拉自动加载
+- 左栏：上传（可带 acl 标签）、重建索引、文档状态；关键词检索（显示 fusion / rerank / 源数）
+- 右栏：问答（流式开关）、引用 chip（带页码）、会话 id
+
+已验证：真实浏览器里流式回答 + 6 条引用（p.10/9/6/4/1/4）+ 检索面板 5 条命中。
+
+## AG-UI 端点（可选）
+
+`POST /api/agui/{spaceId}` 是标准的 AG-UI 服务端（`Microsoft.Agents.AI.Hosting.AGUI.AspNetCore`），
+返回 `text/event-stream`：`RUN_STARTED` → `REASONING_MESSAGE_*` → `TEXT_MESSAGE_*` → `RUN_FINISHED`。
+
+- **它是第二套接口**：只有对话与文本，**没有页码引用、没有 query log、没有调模型前的拒答**。
+- 需要引用/审计的一律走 `/api/spaces/{id}/chat`。
+- 同步选择器的坑：`MapAGUIServer(pattern, ctx => agent)` 是同步的，拿不到异步的目录查询 →
+  用后台每 30s 刷新的快照；快照为空时选择器返回 null，表现是 **404 而不是 500**（排查时要记得）。
+
 ## 故障排查顺序
 
 1. `GET /health/ready` —— 依赖是否齐全（数据库 / pgvector / 关键词索引 / 队列）。

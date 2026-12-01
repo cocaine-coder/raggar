@@ -90,6 +90,17 @@ public sealed class ModelCatalog(IServiceScopeFactory scopeFactory, IMemoryCache
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Returns an already-cached row, for callers that cannot await.
+    /// </summary>
+    /// <remarks>
+    /// The AG-UI endpoint picks an agent synchronously from the request, so it cannot go to the
+    /// database for the model row. Missing means "ask once through the async path first" — the
+    /// startup seeder and the first chat turn both populate this cache.
+    /// </remarks>
+    public ModelConfig? TryGetCached(string kind, string? id = null) =>
+        cache.TryGetValue($"model:{kind}:{id ?? "(default)"}", out ModelConfig? cached) ? cached : null;
+
     /// <summary>Drops the cached rows so the next resolve sees the new values.</summary>
     public void Invalidate()
     {

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Raggar 控制台</title>
+    <style>
+        :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e6e8ee; --muted:#8b93a7; --accent:#5b9dff; --ok:#3ecf8e; --bad:#ff6b6b; }
+        * { box-sizing: border-box; }
+        body { margin:0; font:14px/1.5 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); }
+        header { display:flex; gap:12px; align-items:center; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; }
+        header h1 { font-size:15px; margin:0 12px 0 0; font-weight:600; }
+        main { display:grid; grid-template-columns: 360px 1fr; gap:14px; padding:14px; align-items:start; }
+        section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; }
+        h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 10px; }
+        input, button, textarea, select { font:inherit; color:inherit; }
+        input, textarea, select { background:#0d1016; border:1px solid var(--line); border-radius:7px; padding:7px 9px; width:100%; }
+        button { background:var(--accent); color:#08121f; border:0; border-radius:7px; padding:7px 12px; font-weight:600; cursor:pointer; }
+        button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; }
+        button:disabled { opacity:.5; cursor:not-allowed; }
+        .row { display:flex; gap:8px; margin-bottom:8px; }
+        .muted { color:var(--muted); font-size:12px; }
+        .list { max-height:220px; overflow:auto; margin:0; padding:0; list-style:none; }
+        .list li { padding:6px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:8px; font-size:13px; }
+        .pill { font-size:11px; padding:1px 7px; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
+        .pill.ready { color:var(--ok); border-color:#1f4a37; }
+        .pill.failed { color:var(--bad); border-color:#4a2222; }
+        #chatLog { min-height:320px; max-height:56vh; overflow:auto; display:flex; flex-direction:column; gap:10px; }
+        .msg { padding:10px 12px; border-radius:10px; white-space:pre-wrap; }
+        .msg.user { background:#182234; align-self:flex-end; max-width:85%; }
+        .msg.bot { background:#141821; border:1px solid var(--line); }
+        .cites { margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; }
+        .cite { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:99px; padding:1px 8px; cursor:pointer; }
+        .hits { margin-top:10px; }
+        .hit { border-top:1px solid var(--line); padding:8px 0; font-size:13px; }
+        .hit b { color:var(--accent); font-weight:600; }
+        .score { color:var(--muted); font-size:11px; margin-left:6px; }
+        .err { color:var(--bad); font-size:12px; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Raggar</h1>
+    <input id="secret" placeholder="X-Dev-Secret" value="local-dev-secret" style="max-width:180px" />
+    <input id="tenant" placeholder="tenant" value="dev" style="max-width:120px" />
+    <button id="login" class="ghost">取 Token</button>
+    <span id="who" class="muted">未登录</span>
+    <span style="flex:1"></span>
+    <select id="space" style="max-width:240px"></select>
+    <button id="newSpace" class="ghost">新建空间</button>
+</header>
+
+<main>
+    <div style="display:flex; flex-direction:column; gap:14px">
+        <section>
+            <h2>文档</h2>
+            <div class="row">
+                <input type="file" id="file" />
+                <button id="upload">上传</button>
+            </div>
+            <div class="row">
+                <input id="acl" placeholder="acl 标签（可选，逗号分隔）" />
+                <button id="reindex" class="ghost">重建索引</button>
+            </div>
+            <ul id="docs" class="list"></ul>
+            <div id="docErr" class="err"></div>
+        </section>
+        <section>
+            <h2>检索</h2>
+            <div class="row">
+                <input id="q" placeholder="搜索词，例如 BIOS 烧录" />
+                <button id="search">搜索</button>
+            </div>
+            <div id="hits" class="hits"></div>
+        </section>
+    </div>
+
+    <section>
+        <h2>问答</h2>
+        <div id="chatLog"></div>
+        <div class="row" style="margin-top:10px">
+            <textarea id="question" rows="2" placeholder="问点什么，例如 BIOS 怎么更新？"></textarea>
+            <button id="ask">发送</button>
+        </div>
+        <div class="row">
+            <label class="muted"><input type="checkbox" id="stream" checked style="width:auto" /> 流式</label>
+            <button id="newChat" class="ghost">新会话</button>
+            <span id="conv" class="muted"></span>
+        </div>
+        <div id="chatErr" class="err"></div>
+    </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

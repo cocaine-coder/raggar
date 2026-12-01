@@ -138,6 +138,8 @@ builder.Services.AddScoped<ConversationStore>();
 builder.Services.AddScoped<QueryLogWriter>();
 builder.Services.AddScoped<FollowUpRewriter>();
 builder.Services.AddScoped<ChatService>();
+builder.Services.AddSingleton<AgUiAgentFactory>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<AgUiAgentFactory>());
 builder.Services.AddScoped<Raggar.Api.Evaluation.EvaluationRunner>();
 builder.Services.AddHostedService<IngestionWorker>();
 
@@ -207,6 +209,10 @@ builder.Services.AddHostedService<DevSeeder>();
 WebApplication app = builder.Build();
 
 app.UseExceptionHandler();
+
+// The console is a static page; every API call it makes authenticates itself.
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.UseAuthentication();
 // After authentication, because the partition key is the tenant claim.

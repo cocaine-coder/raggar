@@ -1,4 +1,5 @@
 using System.Net.ServerSentEvents;
+using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
 using Raggar.Api.Chat;
 
 namespace Raggar.Api.Endpoints;
@@ -22,6 +23,21 @@ public static class ChatEndpoints
     public static IEndpointRouteBuilder MapChatEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/spaces/{spaceId:guid}/chat", HandleAsync)
+            .RequireAuthorization()
+            .RequireRateLimiting("chat");
+
+        // AG-UI is a second, standards-shaped surface for AG-UI clients: conversation and text only
+        // — no page citations, no query log, no up-front refusal. /chat remains the contract with
+        // those guarantees.
+        app.MapAGUIServer("/api/agui/{spaceId:guid}", httpContext =>
+            {
+                Guid spaceId = Guid.TryParse(httpContext.Request.RouteValues["spaceId"]?.ToString(), out Guid id)
+                    ? id
+                    : Guid.Empty;
+
+                var factory = httpContext.RequestServices.GetRequiredService<AgUiAgentFactory>();
+                return factory.Create(httpContext.RequestServices, spaceId);
+            })
             .RequireAuthorization()
             .RequireRateLimiting("chat");
 

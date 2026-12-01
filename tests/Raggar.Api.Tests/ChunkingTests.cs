@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DataIngestion;
 using Raggar.Api.Domain;
 using Raggar.Api.Ingestion;
+using Raggar.Api.Retrieval;
 
 namespace Raggar.Api.Tests;
 
@@ -230,5 +231,38 @@ public class TokenEstimatorTests
     {
         Assert.Equal(0, TokenEstimator.Count(null));
         Assert.Equal(0, TokenEstimator.Count(string.Empty));
+    }
+}
+public class KeywordQueryTests
+{
+    [Fact]
+    public void The_tsvector_query_or_joins_bigrams()
+    {
+        Assert.Equal("含水 | 水率", KeywordQuery.ToTsQuery("含水率"));
+    }
+
+    [Fact]
+    public void The_groonga_query_or_joins_raw_terms()
+    {
+        // PGroonga segments Chinese itself, so no bigrams are needed here.
+        Assert.Equal("\"含水率\" OR \"试验\"", KeywordQuery.ToGroongaQuery("含水率 试验"));
+    }
+
+    [Fact]
+    public void Groonga_terms_cannot_inject_operators()
+    {
+        // Quotes and backslashes are stripped and every term is quoted, so an "OR" typed by the
+        // user becomes a literal term instead of an operator.
+        Assert.Equal("\"a\" OR \"OR\" OR \"b\"", KeywordQuery.ToGroongaQuery("a\" OR b\\"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("!?")]
+    public void Queries_without_terms_produce_no_query(string query)
+    {
+        Assert.Null(KeywordQuery.ToTsQuery(query));
+        Assert.Null(KeywordQuery.ToGroongaQuery(query));
     }
 }

@@ -1,13 +1,31 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
 using MinimalApi.Extensions.EFCore;
 using MinimalApi.Extensions.EFCore.Npgsql;
 using MinimalApi.Extensions.Security;
+using OpenAI;
 using Raggar.Api.Domain;
 using Raggar.Api.Endpoints;
+using Raggar.Api.Ingestion;
 using Raggar.Api.Persistence;
+using Raggar.Api.Retrieval;
+using Raggar.Clients.MinerU;
+using Raggar.Clients.MinerU.Models;
+using Raggar.DataIngestion.MarkItDown;
+using Raggar.DataIngestion.MinerU;
+using Raggar.DataIngestion.Routing;
+using Raggar.Rerank;
+using System.ClientModel;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 IConfiguration configuration = builder.Configuration;
+
+// Enums travel as names: a client should see "ready", not 5 — the numeric value is an
+// implementation detail of the C# declaration order.
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 
 builder.Services.AddHttpContextAccessor();
 
@@ -31,7 +49,104 @@ builder.Services.AddPooledDbContext<RaggarDbContext, RaggarDbContextScopedFactor
         npgsql.ConfigureJson();
     }));
 
+// ---- models -------------------------------------------------------------------------------
+
+var embeddingOptions = configuration.GetSection(EmbeddingOptions.SectionName).Get<EmbeddingOptions>()
+    ?? new EmbeddingOptions();
+builder.Services.AddSingleton(embeddingOptions);
+
+var rerankOptions = configuration.GetSection(RerankOptions.SectionName).Get<RerankOptions>() ?? new RerankOptions();
+
+var parsingOptions = configuration.GetSection(ParsingOptions.SectionName).Get<ParsingOptions>()
+    ?? new ParsingOptions();
+builder.Services.AddSingleton(parsingOptions);
+
+// A generator per model kind: sharing one OpenAI client between chat and embeddings sends chat
+// requests to the embedding port, which answers with a 500 that names an unrelated cause.
+builder.Services.AddSingleton(_ =>
+{
+    if (string.IsNullOrWhiteSpace(embeddingOptions.BaseUrl))
+    {
+        return new EmbeddingService(null);
+    }
+
+    var client = new OpenAIClient(
+        new ApiKeyCredential(embeddingOptions.ApiKey ?? "not-needed"),
+        new OpenAIClientOptions { Endpoint = new Uri(embeddingOptions.BaseUrl) });
+
+    return new EmbeddingService(client.GetEmbeddingClient(embeddingOptions.Model).AsIEmbeddingGenerator());
+});
+
+// Which keyword backend runs is a deployment choice, not a code change: tsvector needs no
+// extension, PGroonga segments Chinese itself. Validated against the server at startup.
+var searchOptions = configuration.GetSection(SearchOptions.SectionName).Get<SearchOptions>() ?? new SearchOptions();
+builder.Services.AddSingleton(searchOptions);
+
+if (rerankOptions.Enabled)
+{
+    builder.Services.AddRerankerHttp(options =>
+    {
+        options.BaseUrl = rerankOptions.BaseUrl;
+        options.Model = rerankOptions.Model;
+        options.ApiKey = rerankOptions.ApiKey;
+        options.ScoreScale = string.Equals(rerankOptions.ScoreScale, "logit", StringComparison.OrdinalIgnoreCase)
+            ? RerankScoreScale.Logit
+            : RerankScoreScale.Probability;
+    });
+}
+
+// ---- parsing ------------------------------------------------------------------------------
+
+builder.Services.AddMinerUClient(options => options.BaseAddress = new Uri(parsingOptions.MinerUBaseUrl));
+
+builder.Services.AddSingleton(serviceProvider => new MinerUReader(
+    serviceProvider.GetRequiredService<IMinerUClient>(),
+    new MinerUReaderOptions
+    {
+        // MinerU's own tiers: basic needs no device configuration and still reports the layout
+        // (headings, tables, figures); standard/advanced depend on the server's model setup.
+        Tier = Enum.TryParse(parsingOptions.MinerUTier, ignoreCase: true, out Tier tier) ? tier : Tier.Basic,
+    }));
+
+if (!string.IsNullOrWhiteSpace(parsingOptions.MarkItDownMcpUrl))
+{
+    builder.Services.AddMarkItDownReader(options => options.ServerUri = new Uri(parsingOptions.MarkItDownMcpUrl));
+}
+
+builder.Services.AddDocumentRouter((routes, serviceProvider) =>
+{
+    MinerUReader mineru = serviceProvider.GetRequiredService<MinerUReader>();
+
+    // MinerU keeps the layout of a PDF; MarkItDown covers the office and markup formats.
+    routes.Map(".pdf", "mineru", mineru)
+          .Map(".png", "mineru", mineru)
+          .Map(".jpg", "mineru", mineru)
+          .Map(".jpeg", "mineru", mineru);
+
+    if (!string.IsNullOrWhiteSpace(parsingOptions.MarkItDownMcpUrl))
+    {
+        MarkItDownDocumentReader markitdown = serviceProvider.GetRequiredService<MarkItDownDocumentReader>();
+        routes.Map(".docx", "markitdown", markitdown)
+              .Map(".pptx", "markitdown", markitdown)
+              .Map(".xlsx", "markitdown", markitdown)
+              .Map(".html", "markitdown", markitdown)
+              .Map(".htm", "markitdown", markitdown)
+              .Map(".epub", "markitdown", markitdown)
+              .Map(".csv", "markitdown", markitdown)
+              .Map(".md", "markitdown", markitdown);
+    }
+});
+
+// ---- ingestion and retrieval --------------------------------------------------------------
+
+builder.Services.AddScoped<PgChunkStore>();
+builder.Services.AddScoped<IngestionRunner>();
+builder.Services.AddScoped<SearchService>();
+builder.Services.AddHostedService<IngestionWorker>();
+
 builder.Services.AddHostedService<SchemaInitializer>();
+builder.Services.AddHostedService<SearchBackendValidator>();
+builder.Services.AddHostedService<DevSeeder>();
 
 WebApplication app = builder.Build();
 
@@ -42,5 +157,6 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTimeOffset
     .AllowAnonymous();
 
 app.MapAuthEndpoints();
+app.MapSpaceEndpoints();
 
 app.Run();

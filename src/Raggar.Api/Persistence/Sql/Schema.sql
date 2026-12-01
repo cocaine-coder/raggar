@@ -69,6 +69,19 @@ CREATE TABLE IF NOT EXISTS chunks (
 CREATE INDEX IF NOT EXISTS ix_chunks_tenant_id_space_id ON chunks (tenant_id, space_id);
 CREATE INDEX IF NOT EXISTS ix_chunks_document_id ON chunks (document_id);
 CREATE INDEX IF NOT EXISTS ix_chunks_tsv ON chunks USING gin (tsv);
+
+-- Keyword backend B: PGroonga over the raw text, which segments Chinese itself. Optional — a
+-- stock PostgreSQL image has neither the extension nor the index, and the tsvector backend above
+-- is then the only usable one. Search:KeywordBackend decides which is used, and the startup check
+-- refuses to run with a backend the server cannot serve.
+DO $pgroonga$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pgroonga;
+  EXECUTE 'CREATE INDEX IF NOT EXISTS ix_chunks_pgroonga ON chunks USING pgroonga (text)';
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'pgroonga unavailable (%): keyword recall must use KeywordBackend=TsVector.', SQLERRM;
+END
+$pgroonga$;
 CREATE INDEX IF NOT EXISTS ix_chunks_acl_tags ON chunks USING gin (acl_tags);
 
 -- HNSW needs no training, so a fresh install is immediately usable; list count is tuned at P2.

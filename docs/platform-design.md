@@ -199,7 +199,7 @@ POST   /api/spaces/{id}/reindex            { embeddingModelId } → { jobId }
 | 认证 | **JWT + claims** | `tenant_id` / `groups` / `spaces` 从 token 读，为以后接 SSO 铺路 |
 | 解析 | MinerU（当前 basic 档） | 服务端 device 修好再上 standard |
 
-### 9.1 中文全文：两条路，先选一条
+### 9.1 中文全文：两个后端，可切换（已实现并实测）
 
 Postgres 原生 `to_tsvector` 不会切中文词。两个可行方案：
 
@@ -208,7 +208,16 @@ Postgres 原生 `to_tsvector` 不会切中文词。两个可行方案：
 | `zhparser` | 服务器装扩展 `CREATE EXTENSION zhparser` | 真分词，质量最好；受扩展可用性限制 |
 | **应用侧 bigram + `simple` 配置** | 无扩展 | 应用把文本切成空格分隔的 bigram（`含水 水率 率试…`），`to_tsvector('simple', …)` 建 GIN 索引，查询同样处理。中文/英文都能用，行为完全确定 |
 
-建议 **先 bigram + `simple`**（零扩展依赖，P0 立刻能跑；demo 里 bigram TF-IDF 已验证能召回），等确认服务器有 `zhparser` 再切 —— 切换只是重建 `tsv` 列和重建索引，不动代码结构。
+**P0 做成了可切换的两个后端**（`Search:KeywordBackend`），启动时校验服务器能不能提供：
+
+| 后端 | 命中中文 | 排序 | 代价 |
+| --- | --- | --- | --- |
+| `PgRoonga` | **零预处理**，`&@~ '含水率'` 直接命中（实测子串`水率`也命中） | `pgroonga_score` 是**词频**，无 IDF/长度归一化 | 索引更大、写入更慢；需扩展 |
+| `TsVector` | 需应用侧 bigram 写 `search_terms` | `ts_rank`，区分度弱 | 零扩展、小索引 |
+
+实测（2026-12-01，PG 18.6 / pgvector 0.8.7 / pgroonga 4.1.0）：同一批块、同一批查询，两个后端
+**前 3 名完全相同** —— 因为排序由 rerank 决定。`Search:KeywordBackend` 配错（如选了 PgRoonga 但
+没装扩展）**启动即失败**，不会静默降级改变排序。
 
 ### 9.2 Schema（P0）
 
@@ -268,6 +277,7 @@ CREATE TABLE chunks (
 );
 
 CREATE INDEX chunks_vec   ON chunks USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX chunks_pgroonga ON chunks USING pgroonga (text);  -- 可选后端，见 9.1
 CREATE INDEX chunks_fts   ON chunks USING gin (tsv);
 CREATE INDEX chunks_scope ON chunks (tenant_id, space_id);
 CREATE INDEX chunks_doc   ON chunks (document_id);
@@ -457,9 +467,15 @@ token 计数用估算器（CJK 1 token/字，其余 4 字符/token），可替�
 
 ## 10. 阶段划分
 
-**P0（骨架，能跑通一条链）**
-tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → MinerU → 切块 → embed → 写
-+ `/search` 返回带分数的 hits（先不接 chat）
+**P0（完成 2026-12-01）**
+tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → 路由解析 → 切块 → embed → 写
++ `/search` 两路召回 + RRF + rerank，返回带页码/上下文的 hits
+
+验收实测（PG 18.6 @ localhost:54321）：
+- 上传 `AHL-GEC-IDE使用教程.pdf` → job `done` → 文档 `ready`，6 块 / 2248 tokens / 解析器 `mineru`
+- 检索「BIOS 烧录」→ 命中 p10，`rerank=3.338`；「导入工程」→ 表格块 p4 排第一（2.139）
+- 语料里没有的「含水率」→ 三块 rerank 全负（-7.9 ~ -9.6），可当"无答案"阈值
+- 两个关键词后端（PgRoonga / tsvector）前 3 名一致
 
 **P1（问答）**
 两路召回 + RRF + rerank + ContextAssembler + `IChatClient` + SSE + `query_logs`

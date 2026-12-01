@@ -1,5 +1,6 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Raggar.Api.Persistence;
 
@@ -33,7 +34,19 @@ public sealed class SchemaInitializer(
         await using var scope = scopeFactory.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<RaggarDbContext>();
 
-        await dbContext.Database.ExecuteSqlRawAsync(ReadScript(), cancellationToken).ConfigureAwait(false);
+        // Executed through a plain command, not ExecuteSqlRawAsync: that overload treats the
+        // statement as a composite format string, and this script is full of braces
+        // ('{}'::text[], DO $$ ... $$) that have nothing to do with formatting.
+        await dbContext.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await using var command = new NpgsqlCommand(ReadScript(), (NpgsqlConnection)dbContext.Database.GetDbConnection());
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await dbContext.Database.CloseConnectionAsync().ConfigureAwait(false);
+        }
         logger.LogInformation("Schema applied (CREATE EXTENSION vector, tables, HNSW and GIN indexes).");
     }
 

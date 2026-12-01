@@ -1,0 +1,69 @@
+using System.Net.ServerSentEvents;
+using Raggar.Api.Chat;
+
+namespace Raggar.Api.Endpoints;
+
+/// <summary>
+/// Asking questions about a space.
+/// </summary>
+/// <remarks>
+/// <c>stream: true</c> switches the response to server-sent events: one event per token, then a
+/// final event carrying the citations and the log id. The non-streaming path returns the same
+/// shape in one piece, so a client can implement one parser for both.
+/// </remarks>
+public static class ChatEndpoints
+{
+    public sealed record ChatRequest(string Query, int? TopK, bool Stream);
+
+    public static IEndpointRouteBuilder MapChatEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/spaces/{spaceId:guid}/chat", HandleAsync)
+            .RequireAuthorization();
+
+        return app;
+    }
+
+    private static async Task<IResult> HandleAsync(
+        Guid spaceId,
+        ChatRequest request,
+        ChatService chatService,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Query))
+        {
+            return Results.BadRequest(new { error = "query is required." });
+        }
+
+        if (!request.Stream)
+        {
+            ChatAnswer answer = await chatService
+                .AnswerAsync(spaceId, request.Query, request.TopK, cancellationToken)
+                .ConfigureAwait(false);
+
+            return Results.Ok(answer);
+        }
+
+        return TypedResults.ServerSentEvents(ToEvents(chatService, spaceId, request, cancellationToken));
+    }
+
+    /// <summary>
+    /// Projects the service's events onto SSE items.
+    /// </summary>
+    /// <remarks>
+    /// The event type carries the shape: <c>delta</c> events have text, the <c>done</c> event has
+    /// the citations. A client that only wants the final answer can ignore every delta.
+    /// </remarks>
+    private static async IAsyncEnumerable<SseItem<ChatStreamEvent>> ToEvents(
+        ChatService chatService,
+        Guid spaceId,
+        ChatRequest request,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (ChatStreamEvent streamEvent in chatService
+            .StreamAsync(spaceId, request.Query, request.TopK, cancellationToken)
+            .ConfigureAwait(false))
+        {
+            yield return new SseItem<ChatStreamEvent>(streamEvent, streamEvent.Type);
+        }
+    }
+}

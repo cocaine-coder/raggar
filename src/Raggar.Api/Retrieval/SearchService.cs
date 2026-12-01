@@ -40,13 +40,16 @@ public sealed record SearchResponse(
 /// scales (cosine similarity against <c>ts_rank</c>) never have to be reconciled — fusion only
 /// orders, and the cross-encoder decides the final order when it is configured.
 /// </remarks>
+/// <summary>The mapped hits plus the pipeline's own output, for callers that need both.</summary>
+public sealed record SearchOutcome(SearchResponse Response, IReadOnlyList<RetrievalHit> Hits);
+
 public sealed class SearchService(
     RaggarDbContext dbContext,
     EmbeddingService embeddings,
     SearchOptions searchOptions,
     IReranker? reranker)
 {
-    public async Task<SearchResponse> SearchAsync(
+    public async Task<SearchOutcome> SearchAsync(
         Guid spaceId,
         string query,
         int? topK,
@@ -107,12 +110,14 @@ public sealed class SearchService(
                 hit.ListCount);
         }
 
-        return new SearchResponse(
+        var response = new SearchResponse(
             query,
             limit,
             Reranked: result.Diagnostics.Reranked,
             Degraded: result.Diagnostics.Errors.Count > 0,
             started.ElapsedMilliseconds,
             hits);
+
+        return new SearchOutcome(response, result.Hits);
     }
 }

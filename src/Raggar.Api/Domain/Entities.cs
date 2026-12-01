@@ -122,6 +122,35 @@ public sealed class Job : ITenantOwned
     public DateTimeOffset? FinishedAt { get; set; }
 }
 
+/// <summary>
+/// One answered query: what was asked, what was retrieved, what came back.
+/// </summary>
+/// <remarks>
+/// This is the only place the platform learns whether retrieval works without a hand-written
+/// corpus: every real question arrives with the hits that answered it, and the ones that produced
+/// "no answer" are exactly the evaluation set that is worth labelling.
+/// </remarks>
+public sealed class QueryLog : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public required string TenantId { get; set; }
+    public Guid SpaceId { get; set; }
+    public required string Query { get; set; }
+
+    /// <summary>Chunk ids that were put in front of the model, best first, as JSON.</summary>
+    public string? HitKeys { get; set; }
+
+    /// <summary>Rerank score per hit, as JSON, so a threshold can be chosen later from real data.</summary>
+    public string? RerankScores { get; set; }
+
+    public int HitCount { get; set; }
+    public bool Answered { get; set; }
+    public int AnswerChars { get; set; }
+    public long LatencyMilliseconds { get; set; }
+    public bool Degraded { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 /// <summary>Anything that must never cross a tenant boundary, enforced by <c>RaggarDbContext</c>.</summary>
 public interface ITenantOwned
 {

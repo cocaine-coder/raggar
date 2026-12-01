@@ -248,10 +248,10 @@ public static class SpaceEndpoints
             return Results.BadRequest(new { error = "query is required." });
         }
 
-        SearchResponse response = await searchService
+        SearchOutcome outcome = await searchService
             .SearchAsync(spaceId, request.Query, request.TopK, cancellationToken)
             .ConfigureAwait(false);
 
-        return Results.Ok(response);
+        return Results.Ok(outcome.Response);
     }
 }

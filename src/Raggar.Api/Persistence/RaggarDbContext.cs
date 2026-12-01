@@ -33,6 +33,8 @@ public sealed class RaggarDbContext(DbContextOptions<RaggarDbContext> options) :
 
     public DbSet<Job> Jobs => Set<Job>();
 
+    public DbSet<QueryLog> QueryLogs => Set<QueryLog>();
+
     /// <summary>
     /// Empty when no tenant is established. That makes the filter match everything, which is only
     /// correct for startup seeding — every request path and every job sets a tenant first.
@@ -98,6 +100,20 @@ public sealed class RaggarDbContext(DbContextOptions<RaggarDbContext> options) :
             entity.HasIndex(chunk => new { chunk.TenantId, chunk.SpaceId });
             entity.HasIndex(chunk => chunk.DocumentId);
             entity.HasQueryFilter(chunk => CurrentTenantId == "" || chunk.TenantId == CurrentTenantId);
+        });
+
+        modelBuilder.Entity<QueryLog>(entity =>
+        {
+            entity.ToTable("query_logs");
+            entity.HasKey(log => log.Id);
+            entity.Property(log => log.TenantId).HasMaxLength(64);
+            entity.Property(log => log.HitKeys).HasColumnType("jsonb");
+            entity.Property(log => log.RerankScores).HasColumnType("jsonb");
+            // Explicit, because the convention would produce latency_milliseconds and the script
+            // says latency_ms; a mismatch like that only shows up as a failed INSERT at runtime.
+            entity.Property(log => log.LatencyMilliseconds).HasColumnName("latency_ms");
+            entity.HasIndex(log => new { log.TenantId, log.SpaceId, log.CreatedAt });
+            entity.HasQueryFilter(log => CurrentTenantId == "" || log.TenantId == CurrentTenantId);
         });
 
         modelBuilder.Entity<Job>(entity =>

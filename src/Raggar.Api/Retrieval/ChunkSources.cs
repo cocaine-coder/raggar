@@ -15,7 +15,8 @@ public sealed record ChunkRef(
     string DocumentName,
     int? Page,
     ChunkKind Kind,
-    string? Context);
+    string? Context,
+    int Position);
 
 /// <summary>
 /// Dense recall over <c>chunks.embedding</c>.
@@ -163,7 +164,7 @@ internal static class ChunkSql
     {
         const string sql = $"""
             SELECT c.id, c.document_id, d.name, c.page, c.kind, c.context, c.text,
-                   1 - (c.embedding <=> CAST(@vector AS vector)) AS score
+                   1 - (c.embedding <=> CAST(@vector AS vector)) AS score, c."position"
               FROM chunks c
               JOIN documents d ON d.id = c.document_id
              WHERE c.tenant_id = @tenant AND c.space_id = @space AND {AclClause}
@@ -196,7 +197,7 @@ internal static class ChunkSql
     {
         const string sql = $"""
             SELECT c.id, c.document_id, d.name, c.page, c.kind, c.context, c.text,
-                   ts_rank(c.tsv, to_tsquery('simple', @query)) AS score
+                   ts_rank(c.tsv, to_tsquery('simple', @query)) AS score, c."position"
               FROM chunks c
               JOIN documents d ON d.id = c.document_id
              WHERE c.tenant_id = @tenant AND c.space_id = @space AND {AclClause}
@@ -223,7 +224,7 @@ internal static class ChunkSql
     {
         const string sql = $"""
             SELECT c.id, c.document_id, d.name, c.page, c.kind, c.context, c.text,
-                   pgroonga_score(c.tableoid, c.ctid) AS score
+                   pgroonga_score(c.tableoid, c.ctid) AS score, c."position"
               FROM chunks c
               JOIN documents d ON d.id = c.document_id
              WHERE c.tenant_id = @tenant AND c.space_id = @space AND {AclClause}
@@ -277,7 +278,8 @@ internal static class ChunkSql
                     reader.GetString(2),
                     reader.IsDBNull(3) ? null : reader.GetInt32(3),
                     Enum.TryParse(reader.GetString(4), ignoreCase: true, out ChunkKind kind) ? kind : ChunkKind.Text,
-                    reader.IsDBNull(5) ? null : reader.GetString(5));
+                    reader.IsDBNull(5) ? null : reader.GetString(5),
+                    reader.GetInt32(8));
 
                 results.Add(new RetrievedCandidate(
                     reference.ChunkId.ToString("D", CultureInfo.InvariantCulture),

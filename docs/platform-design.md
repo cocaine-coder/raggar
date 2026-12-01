@@ -477,8 +477,19 @@ tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → 路由解析 �
 - 语料里没有的「含水率」→ 三块 rerank 全负（-7.9 ~ -9.6），可当"无答案"阈值
 - 两个关键词后端（PgRoonga / tsvector）前 3 名一致
 
-**P1（问答）**
-两路召回 + RRF + rerank + ContextAssembler + `IChatClient` + SSE + `query_logs`
+**P1（完成 2026-12-01）**
+两路召回 + RRF + rerank + `ContextAssembler` + `IChatClient` + SSE + `query_logs`
+
+实测（同一篇 PDF，6 块）：
+- `POST /chat`（非流式）：question → 221 字带 `[n]` 引用的答案，4.7s；引用页码**准到页**（[1] p.10 = BIOS 更新）
+- `POST /chat {stream:true}`：`text/event-stream`，**69 个 delta 事件**，末尾 `done` 事件带 6 条引用，5.0s
+- 拒答：语料外问题 → 不调模型，142ms 返回"资料中没有"，`citations=[]`
+- `query_logs` 每问一行（answered / hit_count / answer_chars / latency / rerank_scores JSON）
+
+**阈值校准（实测，不是拍脑袋）**：rerank 是裸 logit，最好命中分随表述波动很大 ——
+「导入工程」2.14 但「导入工程怎么操作？」**-0.73**；语料外问题 -6.4 ~ -9.9。
+所以 `Chat:MinRerankScore` 默认 **-2**（守在 0 会把绕一点的正确问题误拒）。P2 该按空间从
+`query_logs` 校准，而不是用全局常数。
 
 **P2（治理）**
 模型目录热切换、`/evaluate` 端点 + 基线语料、租户/空间/ACL 过滤、自定义 writer + 重建索引

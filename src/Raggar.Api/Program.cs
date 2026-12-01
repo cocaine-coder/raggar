@@ -4,6 +4,7 @@ using MinimalApi.Extensions.EFCore;
 using MinimalApi.Extensions.EFCore.Npgsql;
 using MinimalApi.Extensions.Security;
 using OpenAI;
+using Raggar.Api.Chat;
 using Raggar.Api.Domain;
 using Raggar.Api.Endpoints;
 using Raggar.Api.Ingestion;
@@ -77,6 +78,21 @@ builder.Services.AddSingleton(_ =>
     return new EmbeddingService(client.GetEmbeddingClient(embeddingOptions.Model).AsIEmbeddingGenerator());
 });
 
+// The answering model: its own client, its own endpoint. See ChatModelOptions for why sharing the
+// embedding client would be wrong here.
+var chatOptions = configuration.GetSection(ChatModelOptions.SectionName).Get<ChatModelOptions>()
+    ?? new ChatModelOptions();
+builder.Services.AddSingleton(chatOptions);
+
+builder.Services.AddSingleton<IChatClient>(_ =>
+{
+    var client = new OpenAIClient(
+        new ApiKeyCredential(chatOptions.ApiKey ?? "not-needed"),
+        new OpenAIClientOptions { Endpoint = new Uri(chatOptions.BaseUrl) });
+
+    return client.GetChatClient(chatOptions.Model).AsIChatClient();
+});
+
 // Which keyword backend runs is a deployment choice, not a code change: tsvector needs no
 // extension, PGroonga segments Chinese itself. Validated against the server at startup.
 var searchOptions = configuration.GetSection(SearchOptions.SectionName).Get<SearchOptions>() ?? new SearchOptions();
@@ -142,6 +158,7 @@ builder.Services.AddDocumentRouter((routes, serviceProvider) =>
 builder.Services.AddScoped<PgChunkStore>();
 builder.Services.AddScoped<IngestionRunner>();
 builder.Services.AddScoped<SearchService>();
+builder.Services.AddScoped<ChatService>();
 builder.Services.AddHostedService<IngestionWorker>();
 
 builder.Services.AddHostedService<SchemaInitializer>();
@@ -158,5 +175,6 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTimeOffset
 
 app.MapAuthEndpoints();
 app.MapSpaceEndpoints();
+app.MapChatEndpoints();
 
 app.Run();

@@ -102,3 +102,20 @@ CREATE TABLE IF NOT EXISTS jobs (
 );
 
 CREATE INDEX IF NOT EXISTS ix_jobs_status_created_at ON jobs (status, created_at);
+
+CREATE TABLE IF NOT EXISTS query_logs (
+  id          uuid PRIMARY KEY,
+  tenant_id   text NOT NULL,
+  space_id    uuid NOT NULL,
+  query       text NOT NULL,
+  hit_keys    jsonb,
+  rerank_scores jsonb,
+  hit_count   integer NOT NULL DEFAULT 0,
+  answered    boolean NOT NULL DEFAULT false,
+  answer_chars integer NOT NULL DEFAULT 0,
+  latency_ms  bigint NOT NULL DEFAULT 0,
+  degraded    boolean NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS ix_query_logs_tenant_id_space_id_created_at ON query_logs (tenant_id, space_id, created_at DESC);

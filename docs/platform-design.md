@@ -187,17 +187,152 @@ POST   /api/spaces/{id}/reindex            { embeddingModelId } → { jobId }
 
 ---
 
-## 9. 待定项（写代码前必须拍板）
+## 9. 技术决策（已定）
 
-| 问题 | 选项 | 影响 |
-| --- | --- | --- |
-| **存储** | SQLite（P0） / Postgres（P1 起） | SQLite 简单，但没有 pgvector、没有 `tsvector`；Postgres 一步到位但要多起一个服务 |
-| **向量库** | `VectorData` + `CommunityToolkit.VectorData.InMemory`（P0） / `.PgVector` / Qdrant | 注意：官方抽象 11.x，CommunityToolkit provider 按 9.7/10.x 编译，要先验证共存（之前标过的风险，至今未验） |
-| **关键词索引** | 进程内 BM25（零依赖，10 万 chunk 内够） / SQLite FTS5（中文弱） / Postgres 全文（中文要 zhparser/pg_bigm） | 决定 P0 能不能单进程跑起来 |
-| **认证** | 静态 API key（P0） / JWT + 租户 claim | 影响 `TenantContext` 的形状 |
-| **解析 tier** | 先 basic（现状） / 等服务端 device 修好上 standard | 决定 chunk 质量和表格处理策略 |
+**全 Postgres 栈** —— 一个服务解决存储、向量、全文、迁移，P0 没有"先这样以后再说"的技术债。
 
----
+| 项 | 决定 | 理由 |
+|---|---|---|
+| 数据库 | **Postgres + `pgvector`** | 向量、全文、关系数据一个引擎；备份/迁移/权限都只有一套 |
+| 向量 | **`chunks.embedding vector(1024)` + HNSW（cosine）** | 不用 `Microsoft.Extensions.VectorData`：少一层抽象、没有 provider 版本共存问题（这个风险之前一直没验证过），SQL 直接可调 |
+| 关键词 | **数据库全文索引**（`tsvector` + GIN） | 与向量同事务、同过滤条件；中文分词方案见下 |
+| 认证 | **JWT + claims** | `tenant_id` / `groups` / `spaces` 从 token 读，为以后接 SSO 铺路 |
+| 解析 | MinerU（当前 basic 档） | 服务端 device 修好再上 standard |
+
+### 9.1 中文全文：两条路，先选一条
+
+Postgres 原生 `to_tsvector` 不会切中文词。两个可行方案：
+
+| 方案 | 需要什么 | 特点 |
+|---|---|---|
+| `zhparser` | 服务器装扩展 `CREATE EXTENSION zhparser` | 真分词，质量最好；受扩展可用性限制 |
+| **应用侧 bigram + `simple` 配置** | 无扩展 | 应用把文本切成空格分隔的 bigram（`含水 水率 率试…`），`to_tsvector('simple', …)` 建 GIN 索引，查询同样处理。中文/英文都能用，行为完全确定 |
+
+建议 **先 bigram + `simple`**（零扩展依赖，P0 立刻能跑；demo 里 bigram TF-IDF 已验证能召回），等确认服务器有 `zhparser` 再切 —— 切换只是重建 `tsv` 列和重建索引，不动代码结构。
+
+### 9.2 Schema（P0）
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE tenants (
+  id           text PRIMARY KEY,
+  name         text NOT NULL,
+  enabled      boolean NOT NULL DEFAULT true,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE spaces (
+  id                  uuid PRIMARY KEY,
+  tenant_id           text NOT NULL REFERENCES tenants(id),
+  name                text NOT NULL,
+  embedding_model     text NOT NULL,          -- model_configs.id
+  dimensions          int  NOT NULL,          -- 必须是 1024（列类型固定）
+  chunk_chars         int  NOT NULL DEFAULT 600,
+  top_k               int  NOT NULL DEFAULT 10,
+  rerank_cap          int  NOT NULL DEFAULT 50,
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE documents (
+  id           uuid PRIMARY KEY,
+  tenant_id    text NOT NULL,
+  space_id     uuid NOT NULL REFERENCES spaces(id),
+  name         text NOT NULL,
+  content_hash text NOT NULL,                 -- 去重/幂等
+  source_uri   text,
+  version      int  NOT NULL DEFAULT 1,
+  status       text NOT NULL,                 -- queued|parsing|chunking|embedding|writing|ready|failed
+  error        text,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX documents_dedup ON documents (space_id, content_hash);
+
+CREATE TABLE chunks (
+  id              uuid PRIMARY KEY,
+  tenant_id       text NOT NULL,
+  space_id        uuid NOT NULL,
+  document_id     uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  page            int,
+  position        int  NOT NULL,
+  kind            text NOT NULL,              -- text|table|code|image
+  text            text NOT NULL,
+  token_count     int,
+  acl_tags        text[] NOT NULL DEFAULT '{}',
+  embedding_model text NOT NULL,
+  embedding_dim   int  NOT NULL,
+  embedding       vector(1024),
+  search_terms    text,                       -- 应用侧 bigram，空格分隔
+  tsv             tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(search_terms,''))) STORED
+);
+
+CREATE INDEX chunks_vec   ON chunks USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX chunks_fts   ON chunks USING gin (tsv);
+CREATE INDEX chunks_scope ON chunks (tenant_id, space_id);
+CREATE INDEX chunks_doc   ON chunks (document_id);
+
+CREATE TABLE jobs (
+  id         uuid PRIMARY KEY,
+  tenant_id  text NOT NULL,
+  kind       text NOT NULL,                   -- ingest|reindex
+  payload    jsonb NOT NULL,
+  status     text NOT NULL,
+  attempts   int  NOT NULL DEFAULT 0,
+  progress   jsonb,
+  error      text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  started_at timestamptz,
+  finished_at timestamptz
+);
+CREATE INDEX jobs_todo ON jobs (status, created_at);
+
+CREATE TABLE model_configs (
+  id           text PRIMARY KEY,              -- 例如 tutu-embed
+  kind         text NOT NULL,                 -- embedding|rerank|chat
+  provider     text NOT NULL,                 -- openai-compatible|cohere-compatible|tei
+  base_url     text NOT NULL,
+  model        text NOT NULL,
+  api_key_ref  text,                          -- 引用环境变量/密钥库，不存明文
+  score_scale  text,                          -- probability|logit（rerank 用）
+  dimensions   int,
+  context_len  int,
+  enabled      boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE query_logs (
+  id          uuid PRIMARY KEY,
+  tenant_id   text NOT NULL,
+  space_id    uuid NOT NULL,
+  query       text NOT NULL,
+  top_k       int  NOT NULL,
+  candidate_count int,
+  hit_keys    jsonb,                          -- [{key, fusion, rerank, sources}]
+  degraded    boolean NOT NULL DEFAULT false,
+  latency_ms  int,
+  answer_chars int,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+```
+
+两个必须记住的约束：
+
+- **`embedding vector(1024)` 是固定维度** —— 同一张表里不能混 1024 和 768 维。所以 `spaces.dimensions` 必须等于 1024，创建空间时校验；将来要支持多维度，只能分表或分列（不要指望 pgvector 放宽）。
+- **过滤条件必须走索引**：`(tenant_id, space_id)` 复合索引 + `acl_tags` 用 `GIN (acl_tags)`（P2 再加）。HNSW 检索是 `ORDER BY embedding <=> $1 LIMIT k`，**过滤条件写在 `WHERE` 里**，Postgres 会先过滤再取近邻（必要时可先用 `SET LOCAL hnsw.ef_search` 调召回）。
+
+### 9.3 依赖包
+
+| 用途 | 包 |
+|---|---|
+| Web | `Microsoft.AspNetCore.OpenApi`（Minimal API + OpenAPI） |
+| 数据 | `Npgsql.EntityFrameworkCore.PostgreSQL`、`Pgvector`（`Vector` 类型映射） |
+| 认证 | `Microsoft.AspNetCore.Authentication.JwtBearer` |
+| 后台作业 | 无第三方：`IHostedService` + `jobs` 表（`SELECT … FOR UPDATE SKIP LOCKED` 取任务） |
+| 模型 | `Microsoft.Extensions.AI.OpenAI`（embedding/chat）、`Raggar.Rerank`（rerank）、`Raggar.Clients.MinerU` + `Raggar.DataIngestion.MinerU`（解析）、`Raggar.Retrieval`（融合/组装）、`Raggar.Evaluation`（评测） |
+
+### 9.4 剩下两个真实风险
+
+1. **扩展可用性**：`pgvector` 必须有；`zhparser` 可选。**P0 开始前要确认服务器能装 `vector` 扩展**（`CREATE EXTENSION vector` 成功）。
+2. **MinerU 的 device 问题**：`standard`/`advanced` 仍然失败，P0 只能吃 `basic` 的解析质量（表格/公式上限就在这）。
 
 ## 10. 阶段划分
 

@@ -34,11 +34,11 @@ Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.DataIngestion.MarkIt
 EndProject
 Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.DataIngestion.MarkItDown.Tests", "tests\Raggar.DataIngestion.MarkItDown.Tests\Raggar.DataIngestion.MarkItDown.Tests.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1104}"
 EndProject
-Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.Api", "src\Raggar.Api\Raggar.Api.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1201}"
+Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar", "src\Raggar\Raggar.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1201}"
 EndProject
-Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.Api.Tests", "tests\Raggar.Api.Tests\Raggar.Api.Tests.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1202}"
+Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.Tests", "tests\Raggar.Tests\Raggar.Tests.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1202}"
 EndProject
-Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.Api.IntegrationTests", "tests\Raggar.Api.IntegrationTests\Raggar.Api.IntegrationTests.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1301}"
+Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.IntegrationTests", "tests\Raggar.IntegrationTests\Raggar.IntegrationTests.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1301}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

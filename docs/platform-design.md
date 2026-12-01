@@ -34,7 +34,7 @@ raggar/
 │   ├── Raggar.Clients.MinerU/
 │   └── Raggar.Evaluation/
 ├── samples/Raggar.Demo/        ← 端到端脚本（保留，当集成测试的样例）
-└── src/Raggar.Api/             ← 平台（新建）
+└── src/Raggar/             ← 平台（新建）
     ├── Domain/                 Chunk / Document / Space / Tenant / ModelConfig / Job
     ├── Persistence/            EF Core：DbContext、迁移、仓储
     ├── Ingestion/              作业编排：MinerU → chunk → embed → write
@@ -46,7 +46,7 @@ raggar/
     └── Program.cs
 ```
 
-> 名字建议 `Raggar.Api`（而不是裸 `Raggar`）：仓库里已经有 `Raggar.Rerank` 等包，裸 `Raggar` 会让人以为它是"根命名空间"，而实际它是服务。
+> 名字建议 `Raggar`（而不是裸 `Raggar`）：仓库里已经有 `Raggar.Rerank` 等包，裸 `Raggar` 会让人以为它是"根命名空间"，而实际它是服务。
 
 ---
 
@@ -111,7 +111,7 @@ queued → parsing → chunking → embedding → writing → ready
 
 ## 5. 过滤（原 `Raggar.Filters` 的内容搬到这里）
 
-`Filter` 树本身有价值（同一条件约束向量库、关键词索引、ACL 三处），但**形状取决于平台的字段**，所以放在 `Raggar.Api.Retrieval`：
+`Filter` 树本身有价值（同一条件约束向量库、关键词索引、ACL 三处），但**形状取决于平台的字段**，所以放在 `Raggar.Retrieval`：
 
 ```csharp
 Filter scope = Filter.And(
@@ -449,7 +449,7 @@ public sealed class TenantClaimsProvider(RagDbContext db) : IRefreshTokenClaimsP
 
 ## 9.6 切片方案（P0 已实现）
 
-平台自己写切块器（`Raggar.Api.Ingestion.DocumentChunker`），不用官方 chunker —— 理由是实测的：
+平台自己写切块器（`Raggar.Ingestion.DocumentChunker`），不用官方 chunker —— 理由是实测的：
 官方 `ElementsChunker` 构造 `IngestionChunk` 时只传 `(text, document, context)`，**element 的
 `PageNumber` 被丢掉，metadata 一个字都不写**。而平台要出页码引用、要按 `kind` 过滤。
 
@@ -467,7 +467,7 @@ token 计数用估算器（CJK 1 token/字，其余 4 字符/token），可替�
 
 ## 9.7 集成测试（已落地）
 
-`tests/Raggar.Api.IntegrationTests` 用 `WebApplicationFactory` 跑**真实 API + 真实 PostgreSQL**，
+`tests/Raggar.IntegrationTests` 用 `WebApplicationFactory` 跑**真实 API + 真实 PostgreSQL**，
 用 `RAGGAR_TEST_DB` 开关（未设置则全部跳过，而不是假装通过）。
 
 - 用例不依赖任何外部模型服务：播种的 chunk 只带关键词串、不带向量 → 只走 keyword 召回，
@@ -477,7 +477,7 @@ token 计数用估算器（CJK 1 token/字，其余 4 字符/token），可替�
 - 一个坑：`Program.cs` 在 `Build()` 之前读连接串，而 `WebApplicationFactory` 的
   `ConfigureAppConfiguration` 在那之后才生效 → 连接串只能走**环境变量**（`ConnectionStrings__Raggar`）。
 
-`dotnet test tests/Raggar.Api.IntegrationTests` + `RAGGAR_TEST_DB=...` 即可。
+`dotnet test tests/Raggar.IntegrationTests` + `RAGGAR_TEST_DB=...` 即可。
 
 ## 10. 阶段划分
 
@@ -523,7 +523,7 @@ tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → 路由解析 �
 - ✅ **深健康检查**：`/health` 只报活；`/health/ready` 查数据库 + pgvector + 当前关键词索引 + 队列积压，
   返回逐项 JSON。积压/失败过多报 `Degraded`（不摘流量），数据库不通报 `Unhealthy`。
 - ✅ **集成测试**：9 个真库用例（见 §9.7）。
-- ✅ **可观测性**：OpenTelemetry 接入（AspNetCore + HttpClient + 自定义 `Raggar.Api` source/meter）。
+- ✅ **可观测性**：OpenTelemetry 接入（AspNetCore + HttpClient + 自定义 `Raggar` source/meter）。
   自定义指标：`rag.search.duration/hits/degraded`、`rag.ingest.duration/failed`、
   `rag.chat.duration/refused`、`rag.jobs.failed`；搜索/入库/问答各有一个带 `rag.space_id` 等标签的 span。
   `OTEL_CONSOLE=1` 本地打印，`OTEL_EXPORTER_OTLP_ENDPOINT` 接采集器，都默认关闭。

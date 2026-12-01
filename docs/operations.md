@@ -1,4 +1,4 @@
-# 运维手册（Raggar.Api）
+# 运维手册（Raggar）
 
 ## 环境变量
 
@@ -28,7 +28,7 @@ curl localhost:5080/health/ready    # 数据库 + pgvector + 关键词索引 + �
 
 ## 迁移
 
-`src/Raggar.Api/Persistence/Sql/Migrations/NNN_*.sql`，启动时按序执行，每个脚本与版本行同事务，
+`src/Raggar/Persistence/Sql/Migrations/NNN_*.sql`，启动时按序执行，每个脚本与版本行同事务，
 记录在 `schema_versions`。加一个迁移 = 加一个文件；**不要**改已发布的脚本。
 
 ## 备份与恢复
@@ -71,7 +71,7 @@ GET  /api/jobs/{jobId}            # status / attempts / error
 
 ## 控制台（开发用）
 
-`/` 由 API 直接发布（`wwwroot/index.html` + `app.js`，无构建步骤）：
+`/` 由 API 直接发布 `src/Raggar/wwwroot`（React 构建产物）：
 
 - 右上：`X-Dev-Secret` + 租户 → 取 token；空间下拉自动加载
 - 左栏：上传（可带 acl 标签）、重建索引、文档状态；关键词检索（显示 fusion / rerank / 源数）

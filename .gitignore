@@ -5,3 +5,10 @@ obj/
 .idea/
 TestResults/
 artifacts/
+
+node_modules/
+
+# Leftovers from the project rename: a Windows file handle kept these directories from being
+# moved or deleted. They are stale copies, never sources.
+src/Raggar.Api/
+src/Raggar/frontend/

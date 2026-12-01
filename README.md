@@ -419,3 +419,13 @@ RAGGAR_RERANK_APIKEY=*** dotnet test Raggar.sln --filter Live
 ## 不在本库范围
 
 向量库、切块、RRF 融合、缓存、MAF/M.E.AI 胶水。等客户端稳定后按需另开包。
+
+## 平台控制台
+
+```bash
+pnpm --dir src/Raggar/ClientApp install
+pnpm --dir src/Raggar/ClientApp dev      # http://localhost:5173，/api 代理到 5080
+pnpm --dir src/Raggar/ClientApp build    # 构建进 src/Raggar/wwwroot，由 API 直接发布
+```
+
+深/浅色与主题色（橙 / 琥珀 / 翡翠 / 紫罗兰）在前端本地持久化，默认**深色 + 橙**。

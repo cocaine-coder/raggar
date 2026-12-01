@@ -6,7 +6,7 @@
 #   ./scripts/dev-api.sh restart   stop, build, start
 #   ./scripts/dev-api.sh log       tail the log
 #
-# The stop step exists because a running Raggar.Api.exe locks bin/ and makes every later
+# The stop step exists because a running Raggar.exe locks bin/ and makes every later
 # `dotnet build` fail with MSB3027; pkill does not reach a Windows process from Git Bash.
 
 set -euo pipefail
@@ -18,12 +18,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 stop() {
   powershell -NoProfile -Command \
-    "Get-Process Raggar.Api -ErrorAction SilentlyContinue | Stop-Process -Force" >/dev/null 2>&1 || true
+    "Get-Process Raggar -ErrorAction SilentlyContinue | Stop-Process -Force" >/dev/null 2>&1 || true
   sleep 1
 }
 
 build() {
-  (cd "$ROOT" && dotnet build src/Raggar.Api -v q --nologo)
+  (cd "$ROOT" && dotnet build src/Raggar -v q --nologo)
 }
 
 wait_healthy() {
@@ -43,7 +43,7 @@ case "${1:-start}" in
   start)
     stop
     build
-    (cd "$ROOT" && nohup dotnet run --project src/Raggar.Api --no-launch-profile </dev/null >"$LOG" 2>&1 &)
+    (cd "$ROOT" && nohup dotnet run --project src/Raggar --no-launch-profile </dev/null >"$LOG" 2>&1 &)
     wait_healthy
     ;;
   stop)
@@ -53,7 +53,7 @@ case "${1:-start}" in
   restart)
     stop
     build
-    (cd "$ROOT" && nohup dotnet run --project src/Raggar.Api --no-launch-profile </dev/null >"$LOG" 2>&1 &)
+    (cd "$ROOT" && nohup dotnet run --project src/Raggar --no-launch-profile </dev/null >"$LOG" 2>&1 &)
     wait_healthy
     ;;
   log)

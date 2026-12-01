@@ -192,7 +192,7 @@ POST   /api/spaces/{id}/reindex            { embeddingModelId } → { jobId }
 **全 Postgres 栈** —— 一个服务解决存储、向量、全文、迁移，P0 没有"先这样以后再说"的技术债。
 
 | 项 | 决定 | 理由 |
-|---|---|---|
+| --- | --- | --- |
 | 数据库 | **Postgres + `pgvector`** | 向量、全文、关系数据一个引擎；备份/迁移/权限都只有一套 |
 | 向量 | **`chunks.embedding vector(1024)` + HNSW（cosine）** | 不用 `Microsoft.Extensions.VectorData`：少一层抽象、没有 provider 版本共存问题（这个风险之前一直没验证过），SQL 直接可调 |
 | 关键词 | **数据库全文索引**（`tsvector` + GIN） | 与向量同事务、同过滤条件；中文分词方案见下 |
@@ -204,7 +204,7 @@ POST   /api/spaces/{id}/reindex            { embeddingModelId } → { jobId }
 Postgres 原生 `to_tsvector` 不会切中文词。两个可行方案：
 
 | 方案 | 需要什么 | 特点 |
-|---|---|---|
+| --- | --- | --- |
 | `zhparser` | 服务器装扩展 `CREATE EXTENSION zhparser` | 真分词，质量最好；受扩展可用性限制 |
 | **应用侧 bigram + `simple` 配置** | 无扩展 | 应用把文本切成空格分隔的 bigram（`含水 水率 率试…`），`to_tsvector('simple', …)` 建 GIN 索引，查询同样处理。中文/英文都能用，行为完全确定 |
 
@@ -322,7 +322,7 @@ CREATE TABLE query_logs (
 ### 9.3 依赖包
 
 | 用途 | 包 |
-|---|---|
+| --- | --- |
 | Web | `Microsoft.AspNetCore.OpenApi`（Minimal API + OpenAPI） |
 | 数据 | `Npgsql.EntityFrameworkCore.PostgreSQL`、`Pgvector`（`Vector` 类型映射） |
 | 认证 | `Microsoft.AspNetCore.Authentication.JwtBearer` |

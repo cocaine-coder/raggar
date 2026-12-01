@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DataIngestion;
 using Raggar.Api.Domain;
+using Raggar.Api.Models;
 using Raggar.Api.Persistence;
 using Raggar.DataIngestion.MinerU;
 using Raggar.DataIngestion.Routing;
@@ -20,7 +21,7 @@ namespace Raggar.Api.Ingestion;
 public sealed class IngestionRunner(
     RaggarDbContext dbContext,
     DocumentReaderRouter reader,
-    EmbeddingService embeddings,
+    ModelRuntime models,
     PgChunkStore chunkStore,
     EmbeddingOptions embeddingOptions,
     ILogger<IngestionRunner> logger)
@@ -74,12 +75,10 @@ public sealed class IngestionRunner(
             }
 
             await SetStatusAsync(document, DocumentStatus.Embedding, cancellationToken).ConfigureAwait(false);
-            if (!embeddings.IsConfigured)
-            {
-                throw new InvalidOperationException("No embedding generator is configured (Models:Embedding:BaseUrl).");
-            }
-
-            float[][] vectors = await EmbedAsync(drafts, cancellationToken).ConfigureAwait(false);
+            // Resolved per run, from the space's own model row: changing the row retargets the
+            // next ingest without a restart, and the dimension check below refuses a mismatch.
+            var generator = await models.EmbeddingAsync(space.EmbeddingModel, cancellationToken).ConfigureAwait(false);
+            float[][] vectors = await EmbedAsync(generator, drafts, cancellationToken).ConfigureAwait(false);
 
             await SetStatusAsync(document, DocumentStatus.Writing, cancellationToken).ConfigureAwait(false);
             var rows = new List<ChunkRow>(drafts.Count);
@@ -97,7 +96,7 @@ public sealed class IngestionRunner(
                     draft.Text,
                     draft.Context,
                     draft.TokenCount,
-                    [],
+                    document.AclTags,
                     read.ReaderName,
                     embeddingOptions.Model,
                     embeddingOptions.Dimensions,
@@ -128,7 +127,10 @@ public sealed class IngestionRunner(
         }
     }
 
-    private async Task<float[][]> EmbedAsync(IReadOnlyList<ChunkDraft> drafts, CancellationToken cancellationToken)
+    private async Task<float[][]> EmbedAsync(
+        IEmbeddingGenerator<string, Embedding<float>> generator,
+        IReadOnlyList<ChunkDraft> drafts,
+        CancellationToken cancellationToken)
     {
         var vectors = new float[drafts.Count][];
 
@@ -144,7 +146,7 @@ public sealed class IngestionRunner(
                 batch[i] = string.IsNullOrEmpty(draft.Context) ? draft.Text : draft.Context + "\n" + draft.Text;
             }
 
-            GeneratedEmbeddings<Embedding<float>> generated = await embeddings.Generator!
+            GeneratedEmbeddings<Embedding<float>> generated = await generator
                 .GenerateAsync(batch, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
 

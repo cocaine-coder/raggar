@@ -21,6 +21,8 @@ public static class SpaceEndpoints
 
     public sealed record SearchRequest(string Query, int? TopK);
 
+    public sealed record EvaluateRequest(int? K, IReadOnlyList<Raggar.Api.Evaluation.EvaluationCaseRequest> Cases);
+
     public sealed record UploadResponse(Guid DocumentId, Guid JobId, bool Reingested);
 
     public static IEndpointRouteBuilder MapSpaceEndpoints(this IEndpointRouteBuilder app)
@@ -32,6 +34,8 @@ public static class SpaceEndpoints
         spaces.MapPost("/{spaceId:guid}/documents", UploadDocumentAsync).DisableAntiforgery();
         spaces.MapGet("/{spaceId:guid}/documents", ListDocumentsAsync);
         spaces.MapPost("/{spaceId:guid}/search", SearchAsync);
+        spaces.MapPost("/{spaceId:guid}/reindex", ReindexAsync);
+        spaces.MapPost("/{spaceId:guid}/evaluate", EvaluateAsync);
 
         app.MapGet("/api/jobs/{jobId:guid}", GetJobAsync).RequireAuthorization();
 
@@ -168,6 +172,7 @@ public static class SpaceEndpoints
         }
 
         document.SourceUri = storedPath;
+        document.AclTags = ParseAcl(request.Form["acl"].ToString());
         document.Status = DocumentStatus.Queued;
         document.Error = null;
 
@@ -190,6 +195,60 @@ public static class SpaceEndpoints
         return Results.Accepted(
             $"/api/jobs/{job.Id}",
             new UploadResponse(document.Id, job.Id, reingested));
+    }
+
+    private static async Task<IResult> ReindexAsync(
+        Guid spaceId,
+        RaggarDbContext dbContext,
+        CancellationToken cancellationToken)
+    {
+        bool exists = await dbContext.Spaces
+            .AnyAsync(space => space.Id == spaceId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!exists)
+        {
+            return Results.NotFound(new { error = $"Space {spaceId} does not exist." });
+        }
+
+        var job = new Job
+        {
+            TenantId = dbContext.Scope.TenantId
+                ?? throw new InvalidOperationException("A tenant is required to reindex a space."),
+            Kind = "reindex",
+            Status = "queued",
+            Payload = JsonSerializer.Serialize(new { spaceId }),
+        };
+
+        dbContext.Jobs.Add(job);
+        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return Results.Accepted($"/api/jobs/{job.Id}", new { jobId = job.Id });
+    }
+
+    /// <summary>Comma-separated ACL tags from the upload form; empty means space-wide.</summary>
+    private static string[] ParseAcl(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? []
+            : [.. value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                       .Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    private static async Task<IResult> EvaluateAsync(
+        Guid spaceId,
+        EvaluateRequest request,
+        Raggar.Api.Evaluation.EvaluationRunner runner,
+        CancellationToken cancellationToken)
+    {
+        if (request.Cases is null || request.Cases.Count == 0)
+        {
+            return Results.BadRequest(new { error = "cases is required." });
+        }
+
+        var response = await runner
+            .RunAsync(spaceId, request.Cases, request.K ?? 5, cancellationToken)
+            .ConfigureAwait(false);
+
+        return Results.Ok(response);
     }
 
     private static async Task<IResult> ListDocumentsAsync(

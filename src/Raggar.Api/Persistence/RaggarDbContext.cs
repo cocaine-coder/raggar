@@ -35,6 +35,8 @@ public sealed class RaggarDbContext(DbContextOptions<RaggarDbContext> options) :
 
     public DbSet<QueryLog> QueryLogs => Set<QueryLog>();
 
+    public DbSet<Models.ModelConfig> ModelConfigs => Set<Models.ModelConfig>();
+
     /// <summary>
     /// Empty when no tenant is established. That makes the filter match everything, which is only
     /// correct for startup seeding — every request path and every job sets a tenant first.
@@ -72,6 +74,7 @@ public sealed class RaggarDbContext(DbContextOptions<RaggarDbContext> options) :
             entity.Property(document => document.Name).HasMaxLength(400);
             entity.Property(document => document.ContentHash).HasMaxLength(64);
             entity.Property(document => document.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(document => document.AclTags).HasColumnType("text[]");
             entity.HasIndex(document => new { document.SpaceId, document.ContentHash }).IsUnique();
             entity.HasIndex(document => new { document.TenantId, document.Status });
             entity.HasQueryFilter(document => CurrentTenantId == "" || document.TenantId == CurrentTenantId);
@@ -100,6 +103,19 @@ public sealed class RaggarDbContext(DbContextOptions<RaggarDbContext> options) :
             entity.HasIndex(chunk => new { chunk.TenantId, chunk.SpaceId });
             entity.HasIndex(chunk => chunk.DocumentId);
             entity.HasQueryFilter(chunk => CurrentTenantId == "" || chunk.TenantId == CurrentTenantId);
+        });
+
+        modelBuilder.Entity<Models.ModelConfig>(entity =>
+        {
+            entity.ToTable("model_configs");
+            entity.HasKey(config => config.Id);
+            entity.Property(config => config.Kind).HasMaxLength(20);
+            entity.Property(config => config.Provider).HasMaxLength(40);
+            entity.Property(config => config.BaseUrl).HasMaxLength(400);
+            entity.Property(config => config.Model).HasMaxLength(200);
+            entity.Ignore(config => config.Fingerprint);
+            entity.HasIndex(config => new { config.Kind, config.Enabled });
+            // No query filter: the catalog describes the deployment, not one tenant's data.
         });
 
         modelBuilder.Entity<QueryLog>(entity =>

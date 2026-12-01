@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Raggar.DataIngestion.MarkItDown\Raggar.DataIngestion.MarkItDown.csproj" />
+    <ProjectReference Include="..\Raggar.Evaluation\Raggar.Evaluation.csproj" />
     <ProjectReference Include="..\Raggar.DataIngestion.MinerU\Raggar.DataIngestion.MinerU.csproj" />
     <ProjectReference Include="..\Raggar.DataIngestion.Routing\Raggar.DataIngestion.Routing.csproj" />
     <ProjectReference Include="..\Raggar.Rerank\Raggar.Rerank.csproj" />
@@ -25,7 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Persistence\Sql\Schema.sql" />
+    <EmbeddedResource Include="Persistence\Sql\Migrations\*.sql" />
   </ItemGroup>
 
 </Project>

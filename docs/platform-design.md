@@ -491,8 +491,16 @@ tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → 路由解析 �
 所以 `Chat:MinRerankScore` 默认 **-2**（守在 0 会把绕一点的正确问题误拒）。P2 该按空间从
 `query_logs` 校准，而不是用全局常数。
 
-**P2（治理）**
-模型目录热切换、`/evaluate` 端点 + 基线语料、租户/空间/ACL 过滤、自定义 writer + 重建索引
+**P2（完成 2026-12-01）**
+- **版本化迁移**：`schema_versions` + `Migrations/NNN_*.sql`，每个脚本在事务里跑并在 `schema_versions` 记一行。
+  取代原来的 `CREATE TABLE IF NOT EXISTS` —— 那个**改不了已有的表**：改列名静默无效果，只会在运行时
+  变成 INSERT 报 `42703`（真踩到过）。
+- **`POST /spaces/{id}/reindex`**：改切片参数或 embedding 模型后重建；一个文档失败不中断其余。
+- **`POST /spaces/{id}/evaluate`**：跑 `Raggar.Evaluation` 的 recall/MRR/nDCG，并列出 top-k 未命中的用例。
+- **ACL 落地**：上传带 `acl` 标签 → 写进 document → 透传到每个 chunk → 检索按 JWT 的 `groups` 过滤。
+  实测：打 `acl=finance` 后无组令牌 **0 命中**、finance 组 3 命中；去掉标签恢复。
+- **模型目录**：`model_configs` 表 + `GET/PUT /api/models`，客户端按配置指纹缓存；改行后 1s 内生效。
+  实测：把 rerank 的 `baseUrl` 改成死端口 → `degraded=true`、`rerank=null` 但**仍返回结果**（优雅降级），改回即恢复。
 
 **P3（运维）**
 限流/配额、后台重建作业、可观测性（OTel）、备份、管理界面

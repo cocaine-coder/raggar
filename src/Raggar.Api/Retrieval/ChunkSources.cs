@@ -150,8 +150,15 @@ public static class KeywordQuery
 /// </remarks>
 internal static class ChunkSql
 {
-    /// <summary>Chunks with no ACL tags are visible to everyone in the space.</summary>
-    private const string AclClause = "(cardinality(acl_tags) = 0 OR acl_tags && @groups)";
+    /// <summary>
+    /// Chunks with no ACL tags are visible to everyone in the space.
+    /// </summary>
+    /// <remarks>
+    /// Qualified with <c>c.</c> because these queries join <c>documents</c>, which has had its own
+    /// <c>acl_tags</c> since migration 002 — unqualified, Postgres refuses the statement with 42702
+    /// and every search returns 500.
+    /// </remarks>
+    private const string AclClause = "(cardinality(c.acl_tags) = 0 OR c.acl_tags && @groups)";
 
     public static async Task<IReadOnlyList<RetrievedCandidate>> VectorAsync(
         RaggarDbContext dbContext,

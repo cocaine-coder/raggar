@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.AI;
 using Raggar.Api.Domain;
 using Raggar.Api.Persistence;
+using Raggar.Api.Models;
 using Raggar.Api.Retrieval;
 using Raggar.Retrieval;
 
@@ -40,7 +41,7 @@ public sealed record ChatStreamEvent(string Type, string? Text, ChatAnswer? Fina
 /// </remarks>
 public sealed class ChatService(
     SearchService searchService,
-    IChatClient chatClient,
+    ModelRuntime models,
     ChatModelOptions options,
     RaggarDbContext dbContext,
     ILogger<ChatService> logger)
@@ -57,6 +58,7 @@ public sealed class ChatService(
                 .ConfigureAwait(false) with { Citations = [] };
         }
 
+        IChatClient chatClient = await models.ChatAsync(cancellationToken).ConfigureAwait(false);
         ChatResponse response = await chatClient
             .GetResponseAsync(prepared.Messages, RequestOptions(), cancellationToken)
             .ConfigureAwait(false);
@@ -85,6 +87,7 @@ public sealed class ChatService(
         }
 
         var builder = new StringBuilder();
+        IChatClient chatClient = await models.ChatAsync(cancellationToken).ConfigureAwait(false);
 
         await foreach (ChatResponseUpdate update in chatClient
             .GetStreamingResponseAsync(prepared.Messages, RequestOptions(), cancellationToken)

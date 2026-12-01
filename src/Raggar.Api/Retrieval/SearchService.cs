@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Raggar.Api.Domain;
-using Raggar.Api.Ingestion;
+using Raggar.Api.Models;
 using Raggar.Api.Persistence;
 using Raggar.Rerank;
 using Raggar.Retrieval;
@@ -45,9 +45,8 @@ public sealed record SearchOutcome(SearchResponse Response, IReadOnlyList<Retrie
 
 public sealed class SearchService(
     RaggarDbContext dbContext,
-    EmbeddingService embeddings,
-    SearchOptions searchOptions,
-    IReranker? reranker)
+    ModelRuntime models,
+    SearchOptions searchOptions)
 {
     public async Task<SearchOutcome> SearchAsync(
         Guid spaceId,
@@ -70,9 +69,15 @@ public sealed class SearchService(
         int candidatesPerSource = Math.Max(space.RerankCap, limit);
 
         var sources = new List<IRetrievalSource>(2);
-        if (embeddings.Generator is { } generator)
+        try
         {
+            var generator = await models.EmbeddingAsync(space.EmbeddingModel, cancellationToken).ConfigureAwait(false);
             sources.Add(new VectorChunkSource(dbContext, generator, tenantId, spaceId, groups));
+        }
+        catch (InvalidOperationException)
+        {
+            // No usable embedding model: keyword recall alone still answers something, and the
+            // diagnostics will say the vector source was never configured.
         }
 
         sources.Add(searchOptions.KeywordBackend switch
@@ -81,6 +86,7 @@ public sealed class SearchService(
             _ => new TsVectorKeywordSource(dbContext, tenantId, spaceId, groups),
         });
 
+        IReranker? reranker = await models.RerankerAsync(cancellationToken).ConfigureAwait(false);
         var pipeline = new RetrievalPipeline(sources, reranker);
         var started = System.Diagnostics.Stopwatch.StartNew();
 

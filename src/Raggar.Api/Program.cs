@@ -8,6 +8,7 @@ using Raggar.Api.Chat;
 using Raggar.Api.Domain;
 using Raggar.Api.Endpoints;
 using Raggar.Api.Ingestion;
+using Raggar.Api.Models;
 using Raggar.Api.Persistence;
 using Raggar.Api.Retrieval;
 using Raggar.Clients.MinerU;
@@ -61,55 +62,20 @@ var rerankOptions = configuration.GetSection(RerankOptions.SectionName).Get<Rera
 var parsingOptions = configuration.GetSection(ParsingOptions.SectionName).Get<ParsingOptions>()
     ?? new ParsingOptions();
 builder.Services.AddSingleton(parsingOptions);
+builder.Services.AddSingleton(rerankOptions);
 
 // A generator per model kind: sharing one OpenAI client between chat and embeddings sends chat
 // requests to the embedding port, which answers with a 500 that names an unrelated cause.
-builder.Services.AddSingleton(_ =>
-{
-    if (string.IsNullOrWhiteSpace(embeddingOptions.BaseUrl))
-    {
-        return new EmbeddingService(null);
-    }
-
-    var client = new OpenAIClient(
-        new ApiKeyCredential(embeddingOptions.ApiKey ?? "not-needed"),
-        new OpenAIClientOptions { Endpoint = new Uri(embeddingOptions.BaseUrl) });
-
-    return new EmbeddingService(client.GetEmbeddingClient(embeddingOptions.Model).AsIEmbeddingGenerator());
-});
-
 // The answering model: its own client, its own endpoint. See ChatModelOptions for why sharing the
 // embedding client would be wrong here.
 var chatOptions = configuration.GetSection(ChatModelOptions.SectionName).Get<ChatModelOptions>()
     ?? new ChatModelOptions();
 builder.Services.AddSingleton(chatOptions);
 
-builder.Services.AddSingleton<IChatClient>(_ =>
-{
-    var client = new OpenAIClient(
-        new ApiKeyCredential(chatOptions.ApiKey ?? "not-needed"),
-        new OpenAIClientOptions { Endpoint = new Uri(chatOptions.BaseUrl) });
-
-    return client.GetChatClient(chatOptions.Model).AsIChatClient();
-});
-
 // Which keyword backend runs is a deployment choice, not a code change: tsvector needs no
 // extension, PGroonga segments Chinese itself. Validated against the server at startup.
 var searchOptions = configuration.GetSection(SearchOptions.SectionName).Get<SearchOptions>() ?? new SearchOptions();
 builder.Services.AddSingleton(searchOptions);
-
-if (rerankOptions.Enabled)
-{
-    builder.Services.AddRerankerHttp(options =>
-    {
-        options.BaseUrl = rerankOptions.BaseUrl;
-        options.Model = rerankOptions.Model;
-        options.ApiKey = rerankOptions.ApiKey;
-        options.ScoreScale = string.Equals(rerankOptions.ScoreScale, "logit", StringComparison.OrdinalIgnoreCase)
-            ? RerankScoreScale.Logit
-            : RerankScoreScale.Probability;
-    });
-}
 
 // ---- parsing ------------------------------------------------------------------------------
 
@@ -157,11 +123,19 @@ builder.Services.AddDocumentRouter((routes, serviceProvider) =>
 
 builder.Services.AddScoped<PgChunkStore>();
 builder.Services.AddScoped<IngestionRunner>();
+builder.Services.AddScoped<Reindexer>();
 builder.Services.AddScoped<SearchService>();
 builder.Services.AddScoped<ChatService>();
+builder.Services.AddScoped<Raggar.Api.Evaluation.EvaluationRunner>();
 builder.Services.AddHostedService<IngestionWorker>();
 
-builder.Services.AddHostedService<SchemaInitializer>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ModelCatalog>();
+builder.Services.AddSingleton<ModelClientCache>();
+builder.Services.AddSingleton<ModelRuntime>();
+
+builder.Services.AddHostedService<SchemaMigrator>();
+builder.Services.AddHostedService<ModelCatalogSeeder>();
 builder.Services.AddHostedService<SearchBackendValidator>();
 builder.Services.AddHostedService<DevSeeder>();
 
@@ -176,5 +150,6 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTimeOffset
 app.MapAuthEndpoints();
 app.MapSpaceEndpoints();
 app.MapChatEndpoints();
+app.MapModelEndpoints();
 
 app.Run();

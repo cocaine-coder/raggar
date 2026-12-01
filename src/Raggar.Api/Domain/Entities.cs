@@ -68,6 +68,10 @@ public sealed class Document : ITenantOwned
     public required string ContentHash { get; set; }
 
     public string? SourceUri { get; set; }
+
+    /// <summary>Who may see this document's chunks. Empty means everyone in the space.</summary>
+    public string[] AclTags { get; set; } = [];
+
     public int Version { get; set; } = 1;
     public DocumentStatus Status { get; set; } = DocumentStatus.Queued;
     public string? Error { get; set; }

@@ -1,5 +1,12 @@
--- Raggar P0 schema.
+-- 001: the initial platform schema.
 --
+-- Migration scripts are applied in file-name order by SchemaMigrator and recorded in
+-- schema_versions. Each script runs once, inside a transaction: a partially applied schema is
+-- worse than none, because it looks like a working one.
+--
+-- Written as SQL rather than EF migrations because the parts that matter cannot live in the EF
+-- model on Npgsql 11: the pgvector column, the HNSW index and the generated tsvector.
+
 -- Written as SQL rather than EF migrations because half of it cannot be expressed in the EF
 -- model on Npgsql 11: pgvector has no supported CLR type there, and a generated tsvector column
 -- is not something the model tracks. Keeping one script for both keeps the two from drifting.

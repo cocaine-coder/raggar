@@ -75,6 +75,13 @@ public sealed class IngestionWorker(IServiceScopeFactory scopeFactory, ILogger<I
         {
             switch (job.Kind)
             {
+                case "reindex":
+                    Guid spaceId = ReadGuid(job.Payload, "spaceId");
+                    int processed = await scope.ServiceProvider.GetRequiredService<Reindexer>()
+                        .RunAsync(spaceId, cancellationToken).ConfigureAwait(false);
+                    logger.LogInformation("Reindexed {Count} document(s) in space {SpaceId}.", processed, spaceId);
+                    break;
+
                 case "ingest":
                     Guid documentId = ReadDocumentId(job.Payload);
                     await scope.ServiceProvider.GetRequiredService<IngestionRunner>()
@@ -148,12 +155,14 @@ public sealed class IngestionWorker(IServiceScopeFactory scopeFactory, ILogger<I
             cancellationToken).ConfigureAwait(false);
     }
 
-    private static Guid ReadDocumentId(string payload)
+    private static Guid ReadDocumentId(string payload) => ReadGuid(payload, "documentId");
+
+    private static Guid ReadGuid(string payload, string property)
     {
         using JsonDocument document = JsonDocument.Parse(payload);
-        return document.RootElement.TryGetProperty("documentId", out JsonElement value)
+        return document.RootElement.TryGetProperty(property, out JsonElement value)
             ? value.GetGuid()
-            : throw new InvalidOperationException($"Ingest job payload has no documentId: {payload}");
+            : throw new InvalidOperationException($"Job payload has no {property}: {payload}");
     }
 
     private sealed record ClaimedJob(Guid Id, string TenantId, string Kind, string Payload);

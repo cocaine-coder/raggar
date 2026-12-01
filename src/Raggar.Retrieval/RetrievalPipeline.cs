@@ -107,7 +107,11 @@ public sealed class RetrievalPipeline
 
         if (contributing.Count == 0)
         {
-            throw new RetrievalException($"All {_sources.Length} retrieval sources failed.", errors);
+            // The per-source reasons go into the message, not just into Errors: an exception whose
+            // text says "all sources failed" and nothing else costs an hour of poking at logs.
+            throw new RetrievalException(
+                $"All {_sources.Length} retrieval sources failed: {string.Join(" | ", errors)}",
+                errors);
         }
 
         // The best score any source reported per key, kept because fusion throws scores away.

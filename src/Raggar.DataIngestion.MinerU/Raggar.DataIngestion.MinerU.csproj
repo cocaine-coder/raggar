@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Raggar.DataIngestion.MinerU</RootNamespace>
+    <PackageId>Raggar.DataIngestion.MinerU</PackageId>
+    <Description>MinerU content list reader for Microsoft.Extensions.DataIngestion: turns MinerU's parsed PDF output (headings, tables, formulas, images) into an IngestionDocument.</Description>
+    <PackageTags>rag;dataingestion;mineru;pdf;ocr;chunking;markdown</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Depends on a preview package, so shipping a stable version would be a lie
+         (and NuGet says so: NU5104). -->
+    <Version>0.1.0-preview.1</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Preview only: DataIngestion has no stable release yet. Pinned on purpose, because the
+         public surface still moves between previews. -->
+    <PackageReference Include="Microsoft.Extensions.DataIngestion.Abstractions" Version="11.0.1-preview.1.26570.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- MinerUReader drives the parse; MinerUContentListReader stays usable without it, but
+         sharing the client is what makes a pipeline a one-liner. -->
+    <ProjectReference Include="..\Raggar.Clients.MinerU\Raggar.Clients.MinerU.csproj" />
+  </ItemGroup>
+
+</Project>

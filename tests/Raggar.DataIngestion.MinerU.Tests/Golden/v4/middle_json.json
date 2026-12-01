@@ -1,0 +1,77 @@
+{
+  "metadata": {
+    "file_suffix": "docx",
+    "producer": {
+      "name": "mineru",
+      "version": "4.0.12"
+    },
+    "document": {}
+  },
+  "extensions": {
+    "mineru": {
+      "tier": "flash",
+      "parse_mode": "txt"
+    }
+  },
+  "pages": [
+    {
+      "page_idx": 0,
+      "blocks": [
+        {
+          "type": "text",
+          "index": 0,
+          "content": [
+            {
+              "type": "text",
+              "content": "矿区含水率试验报告"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "index": 1,
+          "content": [
+            {
+              "type": "text",
+              "content": "本次试验对三个矿区共 30 组岩样进行了含水率测定，采用烘干法，烘箱温度 105 摄氏度，恒温 8 小时。"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "index": 2,
+          "content": [
+            {
+              "type": "text",
+              "content": "试验结果"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "index": 3,
+          "content": [
+            {
+              "type": "table_body",
+              "index": 3,
+              "content": "<table><tr><td><p>矿区</p></td><td><p>平均含水率</p></td><td><p>样本数</p></td></tr><tr><td><p>A 矿区</p></td><td><p>12.4%</p></td><td><p>10</p></td></tr><tr><td><p>B 矿区</p></td><td><p>9.1%</p></td><td><p>12</p></td></tr><tr><td><p>C 矿区</p></td><td><p>15.8%</p></td><td><p>8</p></td></tr></table>"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "index": 4,
+          "content": [
+            {
+              "type": "text",
+              "content": "C 矿区含水率最高，后续应重点排查其排水系统。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "is_full_document": true,
+  "schema": "docvortex.middle",
+  "schema_version": "2.0"
+}

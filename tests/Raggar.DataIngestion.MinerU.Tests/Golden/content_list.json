@@ -1,0 +1,58 @@
+[
+  {
+    "type": "text",
+    "text": "矿区含水率研究",
+    "text_level": 1,
+    "page_idx": 0,
+    "bbox": [0, 0, 100, 20]
+  },
+  {
+    "type": "text",
+    "text": "本文分析了三个矿区的含水率。",
+    "page_idx": 0,
+    "bbox": [0, 25, 100, 60]
+  },
+  {
+    "type": "text",
+    "text": "数据与方法",
+    "text_level": 2,
+    "page_idx": 1
+  },
+  {
+    "type": "list",
+    "list_items": ["采样 30 组", "烘干法测定"],
+    "page_idx": 1
+  },
+  {
+    "type": "table",
+    "table_body": "<table><tr><th>矿区</th><th>含水率</th></tr><tr><td>A&amp;B</td><td>12%</td></tr><tr><td>B</td><td>9%</td></tr></table>",
+    "table_caption": ["表 1 各矿区含水率"],
+    "page_idx": 2
+  },
+  {
+    "type": "image",
+    "img_path": "images/figure.jpg",
+    "img_caption": ["图 1 采样位置"],
+    "page_idx": 2
+  },
+  {
+    "type": "equation",
+    "text": "$$w = m_w / m_s$$",
+    "page_idx": 2
+  },
+  {
+    "type": "table",
+    "table_body": "<table><tr><td>只有一行</td></tr><tr><td>a</td><td>b</td><td>c</td></tr></table>",
+    "page_idx": 3
+  },
+  {
+    "type": "list",
+    "list_items": [],
+    "page_idx": 3
+  },
+  {
+    "type": "unknown_thing",
+    "text": "未来的新块类型",
+    "page_idx": 3
+  }
+]

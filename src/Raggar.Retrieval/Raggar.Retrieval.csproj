@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Raggar.Retrieval</RootNamespace>
+    <PackageId>Raggar.Retrieval</PackageId>
+    <Description>Retrieval building blocks for .NET: reciprocal rank fusion that combines vector and keyword result lists without comparing their scores.</Description>
+    <PackageTags>rag;retrieval;rrf;hybrid-search;reranking</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Raggar.Rerank.Abstractions\Raggar.Rerank.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

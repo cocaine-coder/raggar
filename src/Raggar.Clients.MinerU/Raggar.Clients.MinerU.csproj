@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Raggar.Clients.MinerU</RootNamespace>
+    <PackageId>Raggar.Clients.MinerU</PackageId>
+    <Description>HTTP client for the MinerU parsing API: upload, parse, poll, and take the result ZIP that Raggar.DataIngestion.MinerU turns into an IngestionDocument.</Description>
+    <PackageTags>rag;mineru;pdf;ocr;client;document-parsing</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- Source-generated JSON metadata (Internal/MinerUJsonContext.cs); no reflection at run
+         time, so trimming and Native AOT keep working. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

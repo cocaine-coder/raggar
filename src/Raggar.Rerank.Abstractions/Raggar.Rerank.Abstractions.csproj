@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Raggar.Rerank</RootNamespace>
+    <PackageId>Raggar.Rerank.Abstractions</PackageId>
+    <Description>Rerank abstractions for .NET: IReranker, candidates and results with retrieval and rerank scores kept apart.</Description>
+    <PackageTags>rag;rerank;reranker;cross-encoder;retrieval</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+</Project>

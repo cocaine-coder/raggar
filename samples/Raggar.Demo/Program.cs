@@ -48,14 +48,32 @@ var tier = Enum.TryParse(Env("MINERU_TIER", "standard"), ignoreCase: true, out T
     ? parsedTier
     : Tier.Standard;
 
-var reader = new MinerUReader(mineru, new MinerUReaderOptions { Tier = tier });
+var readerOptions = new MinerUReaderOptions { Tier = tier };
 
 var parseWatch = Stopwatch.StartNew();
-IngestionDocument document = await reader.ReadAsync(new FileInfo(docPath));
+IngestionDocument document;
+
+try
+{
+    document = await new MinerUReader(mineru, readerOptions).ReadAsync(new FileInfo(docPath));
+}
+catch (MinerUApiException exception) when (
+    readerOptions.Tier is Tier.Standard or Tier.Advanced
+    && exception.Error?.Type == "engine_error")
+{
+    // The model-backed tiers need a device configured on the server (MinerU reads it from
+    // mineru.json / MINERU_DEVICE_MODE). Without it every parse fails inside the engine, so
+    // fall back to the text tier instead of dying on a server-side configuration problem.
+    Console.WriteLine($"   服务端跑不了 {readerOptions.Tier} 档：{exception.Error?.Message}");
+    Console.WriteLine("   → 降级到 flash（只做文本抽取，不走向量/版面模型）");
+    readerOptions.Tier = Tier.Flash;
+    document = await new MinerUReader(mineru, readerOptions).ReadAsync(new FileInfo(docPath));
+}
+
 parseWatch.Stop();
 
 List<IngestionDocumentElement> elements = [.. document.EnumerateContent()];
-Console.WriteLine($"== 1. 解析  {Path.GetFileName(docPath)}  tier={tier}  {parseWatch.ElapsedMilliseconds} ms");
+Console.WriteLine($"== 1. 解析  {Path.GetFileName(docPath)}  tier={readerOptions.Tier}  {parseWatch.ElapsedMilliseconds} ms");
 Console.WriteLine($"== 2. IngestionDocument  id={Path.GetFileName(document.Identifier)}"
     + $"  sections={document.Sections.Count}  elements={elements.Count}");
 

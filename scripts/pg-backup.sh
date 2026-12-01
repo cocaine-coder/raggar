@@ -15,7 +15,13 @@
 
 set -euo pipefail
 
-: "${PG_CONTAINER:=bidzog-pg}"
+: "${PG_CONTAINER:=}"
+
+# Auto-detect the container publishing the database port instead of trusting a remembered name:
+# this one is "bizdog-pg", and a single transposed letter costs an hour of "no such container".
+if [ -z "${PG_CONTAINER}" ] && [ "${PG_CONTAINER:-auto}" != "local" ] && command -v wsl >/dev/null 2>&1; then
+  PG_CONTAINER="$(wsl -e bash -lc "docker ps --filter publish=${PGPORT:-54321} --format '{{.Names}}' | head -1" 2>/dev/null | tr -d '')"
+fi
 : "${PGUSER:=postgres}"
 : "${PGPASSWORD:=123456}"
 : "${PGDATABASE:=raggar}"

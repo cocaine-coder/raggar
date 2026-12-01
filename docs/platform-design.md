@@ -528,7 +528,10 @@ tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → 路由解析 �
   `rag.chat.duration/refused`、`rag.jobs.failed`；搜索/入库/问答各有一个带 `rag.space_id` 等标签的 span。
   `OTEL_CONSOLE=1` 本地打印，`OTEL_EXPORTER_OTLP_ENDPOINT` 接采集器，都默认关闭。
   实测：`Activity.DisplayName: search` 595ms、`rag.search.hits` 直方图已导出。
-- ⬜ 备份与恢复演练、管理界面。
+- ✅ **备份/恢复演练**：`scripts/pg-backup.sh backup|verify|restore`，容器名按端口自动探测。
+  实测恢复后 `chunks=6 / embedding=6 / migrations=6 / vector=0.8.7 / hnsw_indexes=1`。
+- ✅ **运维手册**：`docs/operations.md`（环境变量、健康检查、迁移、备份、模型目录、故障排查顺序）。
+- ⬜ 管理界面。
 
 ---
 

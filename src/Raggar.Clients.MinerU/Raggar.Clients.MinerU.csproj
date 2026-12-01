@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Raggar.Clients.MinerU</RootNamespace>
     <PackageId>Raggar.Clients.MinerU</PackageId>
     <Description>HTTP client for the MinerU parsing API: upload, parse, poll, and take the result ZIP that Raggar.DataIngestion.MinerU turns into an IngestionDocument.</Description>
@@ -14,7 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
   </ItemGroup>
 
   <ItemGroup>

@@ -319,17 +319,119 @@ CREATE TABLE query_logs (
 - **`embedding vector(1024)` 是固定维度** —— 同一张表里不能混 1024 和 768 维。所以 `spaces.dimensions` 必须等于 1024，创建空间时校验；将来要支持多维度，只能分表或分列（不要指望 pgvector 放宽）。
 - **过滤条件必须走索引**：`(tenant_id, space_id)` 复合索引 + `acl_tags` 用 `GIN (acl_tags)`（P2 再加）。HNSW 检索是 `ORDER BY embedding <=> $1 LIMIT k`，**过滤条件写在 `WHERE` 里**，Postgres 会先过滤再取近邻（必要时可先用 `SET LOCAL hnsw.ef_search` 调召回）。
 
-### 9.3 依赖包
+### 9.3 依赖包（已实测还原 + 编译）
 
-| 用途 | 包 |
-| --- | --- |
-| Web | `Microsoft.AspNetCore.OpenApi`（Minimal API + OpenAPI） |
-| 数据 | `Npgsql.EntityFrameworkCore.PostgreSQL`、`Pgvector`（`Vector` 类型映射） |
-| 认证 | `Microsoft.AspNetCore.Authentication.JwtBearer` |
-| 后台作业 | 无第三方：`IHostedService` + `jobs` 表（`SELECT … FOR UPDATE SKIP LOCKED` 取任务） |
-| 模型 | `Microsoft.Extensions.AI.OpenAI`（embedding/chat）、`Raggar.Rerank`（rerank）、`Raggar.Clients.MinerU` + `Raggar.DataIngestion.MinerU`（解析）、`Raggar.Retrieval`（融合/组装）、`Raggar.Evaluation`（评测） |
+平台目标框架 **net11.0**；库 `net11.0;net10.0` 双目标（`Directory.Build.props`），版本集中在 `Directory.Packages.props`。
 
-### 9.4 剩下两个真实风险
+| 用途 | 包 | 版本 |
+| --- | --- | --- |
+| 认证 | **`MinimalApi.Extensions.Security`** | 1.0.3 |
+| 数据 | **`MinimalApi.Extensions.EFCore`**（池化 + 租户注入）、**`MinimalApi.Extensions.EFCore.Npgsql`**（jsonb 动态序列化） | 1.0.3 |
+| 数据 | `Npgsql.EntityFrameworkCore.PostgreSQL` | 11.0.0（**必须 net11**，10.x 及以下没有 net11 资产） |
+| 模型 | `Microsoft.Extensions.AI.OpenAI` | 11.0.1 |
+| 后台作业 | 无第三方：`IHostedService` + `jobs` 表（`FOR UPDATE SKIP LOCKED`） | — |
+| 其余 | `Raggar.Rerank` / `Raggar.Retrieval` / `Raggar.Clients.MinerU` / `Raggar.DataIngestion.MinerU` / `Raggar.Evaluation` | 本项目 0.1.x |
+
+> `Microsoft.Extensions.AI.OpenAI` / `DataIngestion.Abstractions` / `Extensions.Http` 都有 net10+net11 资产，双目标库不用任何条件编译。
+
+### 9.3.1 向量类型：**不要用 `Pgvector` 包**
+
+实测结论（nuget 元数据 + 还原编译）：
+
+| 包 | 目标 | 依赖 | 结论 |
+| --- | --- | --- | --- |
+| `Pgvector.EntityFrameworkCore` 0.3.0 | **仅 net8.0** | Npgsql.EntityFrameworkCore.PostgreSQL **9.0.1** | 与 EF Core 11 不匹配，`UseVector()` 的插件 API 是 EF9 时代的，**运行时风险** |
+| `Pgvector` 0.3.2 | net6.0 / netstandard2.0 | **Npgsql 8.0.5** | ADO 层类型映射对 Npgsql 11 无保证 |
+
+所以**模型里不出现 `Vector` 类型**，向量走 pgvector 的文本输入格式 + 显式 cast，纯 Npgsql 就够：
+
+```csharp
+// 写：float[] → "[0.1,0.2,…]"（pgvector 的文本输入格式），由 Postgres 转 vector
+await db.Database.ExecuteSqlInterpolatedAsync($"""
+    INSERT INTO chunks (id, tenant_id, space_id, document_id, position, kind, text,
+                        acl_tags, embedding_model, embedding_dim, embedding)
+    VALUES ({c.Id}, {c.TenantId}, {c.SpaceId}, {c.DocumentId}, {c.Position}, {c.Kind}, {c.Text},
+            {c.AclTags}, {c.EmbeddingModel}, {c.Dimension}, {text}::vector)
+    """, ct);
+
+// 读：距离在 SQL 里算，应用只拿分数
+SELECT id, text, 1 - (embedding <=> {q}::vector) AS score
+FROM chunks
+WHERE tenant_id = {tenant} AND space_id = {space}
+ORDER BY embedding <=> {q}::vector
+LIMIT {k};
+```
+
+代价：向量不参与 EF 的变更跟踪（我们也不需要 —— 写入是整块批量、读取只取分数）。收益：不绑任何 pgvector .NET 包，不会被它的 Npgsql 版本卡住。
+
+> 这也顺带印证了 §9 的取舍：全 Postgres 栈里，向量只当"一种列类型"，不当 ORM 对象。
+
+### 9.4 认证与租户注入（用 `MinimalApi.Extensions`）
+
+```csharp
+// 1) 认证：JWT + 刷新令牌（access 10 分钟，刷新令牌只在 /auth/refresh 用）
+builder.Services.AddJwtBearer(new SecurityJwtBearerOptions
+{
+    SecretKey = cfg["Jwt:SecretKey"]!,           // ≥32 字节，启动即校验
+    Issuer = "raggar", Audience = "raggar",
+    RequireIssuer = true, RequireAudience = true,
+    AccessTokenExpirySeconds = 600,              // 快速刷新：10 分钟
+    RefreshTokenExpirySeconds = 14 * 24 * 3600,
+});
+
+// 2) 数据：池化 DbContext + 每请求注入租户（DbContext 复用池，但状态每次重设）
+builder.Services.AddPooledDbContext<RagDbContext, RagDbContextScopedFactory>(o =>
+    o.UseNpgsql(cfg.GetConnectionString("rag"), npgsql =>
+    {
+        npgsql.ConfigureJson();                  // jsonb ↔ POCO（jobs.payload / query_logs.hit_keys）
+    }));
+
+public sealed class RagDbContextScopedFactory(
+    IDbContextFactory<RagDbContext> pooled,
+    ITenantContext tenant) : DbContextScopedFactory<RagDbContext>(pooled)
+{
+    protected override void OnCreateDbContext(RagDbContext db) => db.Scope = tenant.Scope;
+}
+```
+
+**租户是 DbContext 的不变量，不是每个查询的纪律**（漏写一次 `WHERE tenant_id` 就是数据泄露）：
+
+```csharp
+protected override void OnModelCreating(ModelBuilder b) =>
+    b.Entity<Chunk>().HasQueryFilter(c => !Scope.IsSet || c.TenantId == Scope.TenantId);
+
+public override Task<int> SaveChangesAsync(CancellationToken ct = default)
+{
+    foreach (var e in ChangeTracker.Entries<ITenantOwned>())
+    {
+        if (e.State == EntityState.Added && e.Entity.TenantId != Scope.TenantId)
+            throw new InvalidOperationException("cross-tenant write blocked");
+        if (e.State == EntityState.Modified && e.Entity.TenantId != Scope.TenantId)
+            throw new InvalidOperationException("cross-tenant update blocked");
+    }
+    return base.SaveChangesAsync(ct);
+}
+```
+
+`Scope.IsSet` 只允许后台作业（索引重建、评测批跑）为 `false`；**业务端点必须受过滤**。`IgnoreQueryFilters()` 在平台代码里禁止出现（除 `Persistence/Admin`）。
+
+**刷新时的权限失效**（这是"快速刷新"的真正价值 —— access token 只有 10 分钟，撤权最多落后 10 分钟）：
+
+```csharp
+public sealed class TenantClaimsProvider(RagDbContext db) : IRefreshTokenClaimsProvider
+{
+    // 返回 null = 拒绝刷新：租户被禁用 / 用户被移出空间，立即生效
+    public IEnumerable<Claim>? GetClaims(ClaimsPrincipal p)
+    {
+        var tenantId = p.FindFirst("tenant_id")?.Value;
+        return TenantRules.IsActive(db, tenantId) ? TenantRules.Claims(db, tenantId) : null;
+    }
+}
+```
+
+生产再加 `ISecurityTokenValidator` 做 `jti`/`sid` 黑名单（登出即时生效）。
+
+### 9.5 剩下两个真实风险
 
 1. **扩展可用性**：`pgvector` 必须有；`zhparser` 可选。**P0 开始前要确认服务器能装 `vector` 扩展**（`CREATE EXTENSION vector` 成功）。
 2. **MinerU 的 device 问题**：`standard`/`advanced` 仍然失败，P0 只能吃 `basic` 的解析质量（表格/公式上限就在这）。

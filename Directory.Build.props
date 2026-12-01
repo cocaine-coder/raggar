@@ -9,6 +9,17 @@
     <Version>0.1.0</Version>
     <Authors>raggar</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+
+    <!-- Libraries ship both assets: net11.0 for the platform and current apps, net10.0 for
+         consumers that have not moved yet. Everything they depend on supports both, so the
+         build stays a single pass. Tests and samples override this to net11.0 only — running
+         the suite twice would only re-verify the same source against older reference assemblies. -->
+    <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
+
+    <!-- Central package management: versions live here, projects only name the package. -->
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
+
+  <!-- 版本在 Directory.Packages.props（NuGet 只从那个文件名读 PackageVersion）。 -->
 
 </Project>

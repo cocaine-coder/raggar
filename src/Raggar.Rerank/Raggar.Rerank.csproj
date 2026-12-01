@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Raggar.Rerank</RootNamespace>
     <PackageId>Raggar.Rerank</PackageId>
     <Description>HTTP rerank client for .NET: Cohere-compatible and Hugging Face TEI wire protocols, batching, truncation and degradation.</Description>
@@ -14,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
   </ItemGroup>
 
 </Project>

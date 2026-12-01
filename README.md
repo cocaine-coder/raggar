@@ -313,12 +313,16 @@ IngestionDocument document = await mapper.ReadAsync(
 
 | MinerU 块 | 变成 |
 | --- | --- |
-| `text` + `text_level` | `IngestionDocumentHeader`（`Level` = 标题深度），并开一个新 section |
+| `doc_title` / `paragraph_title` / `title` | `IngestionDocumentHeader`（`Level` 取块里的 `level`，缺省时 doc=1、paragraph=2），并开新 section |
+| `text` + `text_level`（≤3 的格式） | 同上：标题开新 section |
 | `text` / `equation` / `code` | `IngestionDocumentParagraph` |
 | `list` | `- item` 拼接的 `Paragraph` |
-| `table` | `IngestionDocumentTable`：**HTML 或 markdown 解析成 2D cells** + 重新渲染成 markdown 表格，caption/footnote 一并保留 |
-| `image` | `IngestionDocumentImage`：caption 作 `AlternativeText`，图片字节从 JSON 相邻目录或 zip 内读入 |
+| `table` | `IngestionDocumentTable`：**HTML 或 markdown 解析成 2D cells** + 重新渲染成表格，caption/footnote 保留（4.x 的 caption 是 `{bbox, content}` 对象，不是字符串） |
+| `image` | `IngestionDocumentImage`：`img_path` / `image_path` / **`image_source`** 都认，caption 作 `AlternativeText`，字节从相邻目录或 zip 读 |
+| `header` / `footer` / `page_number` | **默认丢弃** —— 每页重复的页眉页脚只会污染检索、白吃预算；`new MinerUContentListReader(keepPageHeadersAndFooters: true)` 可保留 |
 | 未知类型 | 有 `text` 就当 `Paragraph`，没有就跳过（MinerU 加新块类型不会让解析列） |
+
+> 实测（basic 档、14 页中文 PDF）：页眉有 21 个被标成 `header`，还有 3 个被 MinerU 误标成 `text` —— 类型过滤能清掉大部分，纯文本重复只能靠上层去重。
 
 每个元素带 `PageNumber`（MinerU 的 0-based `page_idx` 转 1-based）和 `Metadata["bbox"]`（有就带），引用可以精确到页面上的矩形。
 

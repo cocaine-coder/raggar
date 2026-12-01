@@ -1,0 +1,1665 @@
+{
+  "pages": [
+    {
+      "page_idx": 0,
+      "blocks": [
+        {
+          "type": "header",
+          "bbox": [
+            0.153,
+            0.047,
+            0.294,
+            0.121
+          ],
+          "content": "析羽信息XIYUXINXI"
+        },
+        {
+          "type": "header",
+          "bbox": [
+            0.311,
+            0.05,
+            0.598,
+            0.123
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室电话:18915418296 E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "doc_title",
+          "bbox": [
+            0.335,
+            0.141,
+            0.664,
+            0.164
+          ],
+          "level": 1,
+          "content": "AHL-GEC-IDE 的使用方法"
+        },
+        {
+          "type": "paragraph_title",
+          "bbox": [
+            0.147,
+            0.18,
+            0.242,
+            0.2
+          ],
+          "level": 2,
+          "content": "一 下载"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.212,
+            0.851,
+            0.259
+          ],
+          "content": "访问这个链接[:https://www.xiyu-aupuluiot.com/col.jsp?id=120](https://www.xiyu-aupuluiot.com/col.jsp?id=120)。在界面中可以看到 AHL-GEC-IDE，如图 1 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.165,
+            0.294,
+            0.836,
+            0.377
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.42,
+                0.397,
+                0.653,
+                0.416
+              ],
+              "content": "图 1 AHL-GEC-IDE 下载"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_0_image_5.jpg"
+        },
+        {
+          "type": "paragraph_title",
+          "bbox": [
+            0.147,
+            0.429,
+            0.489,
+            0.45
+          ],
+          "level": 2,
+          "content": "二 AHL-GEC-IDE 的使用方法"
+        },
+        {
+          "type": "paragraph_title",
+          "bbox": [
+            0.146,
+            0.462,
+            0.781,
+            0.481
+          ],
+          "level": 2,
+          "content": "1 安装环境变量（仅在使用 RISC-V 架构芯片时需要安装环境变量）"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.49,
+            0.853,
+            0.537
+          ],
+          "content": "①在安装好 AHL-GEC-IDE 后，选择以管理员方身份运行，然后打开左上角工具->环境变量设置，如图 2 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.15,
+            0.549,
+            0.848,
+            0.66
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.424,
+                0.676,
+                0.649,
+                0.694
+              ],
+              "content": "图 2 打开环境变量设置"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_0_image_10.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.145,
+            0.703,
+            0.853,
+            0.778
+          ],
+          "content": "②在设置中的左侧有建议步骤，读者可以根据本文档或该提示进行。开浏览器输入如下网址，下载环境变量: [https://www.xiyu-aupuluiot.com/col.jsp?id=120](https://www.xiyu-aupuluiot.com/col.jsp?id=120) 如图3 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.16,
+            0.813,
+            0.831,
+            0.894
+          ],
+          "content": "",
+          "captions": [],
+          "footnotes": [],
+          "image_source": "images/page_0_image_13.jpg"
+        }
+      ]
+    },
+    {
+      "page_idx": 1,
+      "blocks": [
+        {
+          "type": "header",
+          "bbox": [
+            0.153,
+            0.047,
+            0.295,
+            0.121
+          ],
+          "content": "析羽信息-XIYUXINXI"
+        },
+        {
+          "type": "header",
+          "bbox": [
+            0.311,
+            0.05,
+            0.598,
+            0.123
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室电话:18915418296 E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.444,
+            0.138,
+            0.63,
+            0.156
+          ],
+          "content": "图 3 两工具链下载"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.145,
+            0.166,
+            0.855,
+            0.212
+          ],
+          "content": "需要读者注意，有两份文件。下载完成后解压到如下目录:.···/AHL-GEC-IDE(4.62)。如图 4 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.207,
+            0.222,
+            0.79,
+            0.374
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.467,
+                0.388,
+                0.606,
+                0.407
+              ],
+              "content": "图 4 解压路径"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_1_image_4.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.147,
+            0.416,
+            0.579,
+            0.434
+          ],
+          "content": "③解压完成后，选择目录路径。如图 5 中所示的"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.149,
+            0.444,
+            0.848,
+            0.71
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.445,
+                0.721,
+                0.629,
+                0.741
+              ],
+              "content": "图 5 选择目录路径"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_1_image_7.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.144,
+            0.749,
+            0.853,
+            0.797
+          ],
+          "content": "④点击后，在跳出的界面中，选择倒···\\AHL-GEC-IDE(4.62)\\RISC-V Embedded GCC\\bin 如图 6 所示。"
+        }
+      ]
+    },
+    {
+      "page_idx": 2,
+      "blocks": [
+        {
+          "type": "header",
+          "bbox": [
+            0.153,
+            0.047,
+            0.295,
+            0.121
+          ],
+          "content": "析羽信息-XIYUXINXI"
+        },
+        {
+          "type": "header",
+          "bbox": [
+            0.311,
+            0.05,
+            0.598,
+            0.123
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室电话:18915418296 E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.149,
+            0.132,
+            0.849,
+            0.409
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.467,
+                0.416,
+                0.607,
+                0.435
+              ],
+              "content": "图 6 选择路径"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_2_image_2.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.444,
+            0.853,
+            0.491
+          ],
+          "content": "⑤选择完成后，刚刚选择的路径会出现在界面上，点击设置 Path 环境变量。如图 7 中所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.149,
+            0.5,
+            0.848,
+            0.766
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.447,
+                0.778,
+                0.627,
+                0.796
+              ],
+              "content": "图 7 设置环境变量"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_2_image_5.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.145,
+            0.806,
+            0.853,
+            0.853
+          ],
+          "content": "⑥在设置完 RISC-V Embedded GCC 后，需要按照相同的步骤设置一次 riscv64- elf-mingw。目录如下:···\\AHL-GEC-IDE(4.62)\\riscv64-elf-mingw\\bin。"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.145,
+            0.861,
+            0.855,
+            0.907
+          ],
+          "content": "在设置完两次环境变量后，可以重启 IDE 或者电脑，本 IDE 已经具备编译 RISC-V 架构工程的能力。"
+        }
+      ]
+    },
+    {
+      "page_idx": 3,
+      "blocks": [
+        {
+          "type": "header",
+          "bbox": [
+            0.153,
+            0.047,
+            0.295,
+            0.121
+          ],
+          "content": "析羽信息-XIYUXINXI"
+        },
+        {
+          "type": "header",
+          "bbox": [
+            0.311,
+            0.05,
+            0.598,
+            0.123
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室电话:18915418296 E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "paragraph_title",
+          "bbox": [
+            0.147,
+            0.138,
+            0.26,
+            0.156
+          ],
+          "level": 2,
+          "content": "2 工程编译"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.165,
+            0.796,
+            0.185
+          ],
+          "content": "① 打开 AHL-GEC-IDE 软件，点击左上角文件->导入工程，如图 8 所示。"
+        },
+        {
+          "type": "table",
+          "bbox": [
+            0.15,
+            0.197,
+            0.848,
+            0.29
+          ],
+          "content": "<table><tr><td>to AHL-GEC-IDE V4.63</td><td></td><td>(金葫芦GEC集成开发环境)</td><td></td><td>苏州大学荣誉出品</td><td>2024年10月24日</td></tr><tr><td>文件</td><td colspan=\"5\">编辑 编译 系统 下载 动态命令 工具 帮助 外接软件 串口调试 调试测试</td></tr><tr><td>导入工程</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td></td><td>关闭工程 退出</td><td></td><td></td><td></td><td></td></tr></table>",
+          "captions": [
+            {
+              "bbox": [
+                0.466,
+                0.305,
+                0.607,
+                0.323
+              ],
+              "content": "图 8 导入工程"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_3_table_4.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.144,
+            0.332,
+            0.851,
+            0.38
+          ],
+          "content": "②导入工程以后可以在主界面看到当前工程的 main.c 文件内容，并且左侧是当前工程的目录。"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.145,
+            0.388,
+            0.854,
+            0.462
+          ],
+          "content": "③点击如果当前工程的目录下有 Debug 文件夹，可以右键该文件删除，如图 9 所示，此操作会同样删除磁盘上的具体文件，如若需要保存该文件，请提前转移文件。"
+        },
+        {
+          "type": "code",
+          "bbox": [
+            0.325,
+            0.465,
+            0.676,
+            0.911
+          ],
+          "sub_type": "code",
+          "content": "```txt\n-LST-ASM-CH32V307-20220128\ncproject\n.project\nGPIO_Output_ASM_CH32V307.wvproj\n.settings\n01_Doc\n02_CPU\n03 MCU\n04 GEC\n+05_UserBoard\n06_SoftComponent\n07_AppPrg\nincludes.inc\nisr.s\nmain.s\n+ Debug\n新建\n删除\n复制\n粘贴\n打开工程文件夹\n工程设置\n复制文件名\n重命名\n```",
+          "captions": [],
+          "footnotes": []
+        }
+      ]
+    },
+    {
+      "page_idx": 4,
+      "blocks": [
+        {
+          "type": "header",
+          "bbox": [
+            0.153,
+            0.047,
+            0.295,
+            0.121
+          ],
+          "content": "析羽信息-XIYUXINXI"
+        },
+        {
+          "type": "header",
+          "bbox": [
+            0.311,
+            0.05,
+            0.598,
+            0.123
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室电话:18915418296 E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.434,
+            0.138,
+            0.64,
+            0.157
+          ],
+          "content": "图 9 删除 Debug 文件"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.165,
+            0.796,
+            0.184
+          ],
+          "content": "④点击左上角编译->编译工程，可以对当前工程进行编译，如图 10 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.149,
+            0.195,
+            0.849,
+            0.31
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.462,
+                0.324,
+                0.613,
+                0.342
+              ],
+              "content": "图 10 编译工程"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_4_image_4.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.35,
+            0.738,
+            0.37
+          ],
+          "content": "⑤等待编译完成后，可以看到当前工程的编译信息，如图 11 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.149,
+            0.381,
+            0.848,
+            0.477
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.463,
+                0.49,
+                0.611,
+                0.509
+              ],
+              "content": "图 11 编译成功"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_4_image_7.jpg"
+        },
+        {
+          "type": "paragraph_title",
+          "bbox": [
+            0.146,
+            0.518,
+            0.26,
+            0.536
+          ],
+          "level": 2,
+          "content": "3 烧录工程"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.546,
+            0.758,
+            0.565
+          ],
+          "content": "① 取出购买板子附赠的 Type-C 线，连接板子与电脑，如图 12 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.315,
+            0.571,
+            0.683,
+            0.877
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.462,
+                0.888,
+                0.611,
+                0.907
+              ],
+              "content": "图 12 硬件连接"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_4_image_11.jpg"
+        }
+      ]
+    },
+    {
+      "page_idx": 5,
+      "blocks": [
+        {
+          "type": "header",
+          "bbox": [
+            0.152,
+            0.047,
+            0.295,
+            0.121
+          ],
+          "content": "Z析羽信息-XIYUXINXI"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.31,
+            0.05,
+            0.599,
+            0.123
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室电话:18915418296 E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.147,
+            0.138,
+            0.706,
+            0.157
+          ],
+          "content": "② 连接硬件后，点击左上角的下载->串口更新，如图 13 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.149,
+            0.168,
+            0.849,
+            0.282
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.461,
+                0.296,
+                0.612,
+                0.314
+              ],
+              "content": "图 13 串口更新"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_5_image_3.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.144,
+            0.323,
+            0.856,
+            0.482
+          ],
+          "content": "③进入串口更新界面后，需要连接 GEC。连接方式有两种，第一种为自动连接，由程序自动寻找 CH342 口分出的两个串口之一的 USB-SERIAL-A。第二种是由操作人员指定，但也必须指定 USB-SERIAL-A。可以打开设备管理器，在端口子目录下可以看到 USB-SERIAL-A 与 USB-SERIAL-B。其中每个板子与每台电脑连接都会有不同的 COM 号，如图 14 所示，为本次教学的 COM 号。所以本次指定必须选择 COM12。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.332,
+            0.495,
+            0.645,
+            0.548
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.469,
+                0.564,
+                0.604,
+                0.582
+              ],
+              "content": "图 14 COM 号"
+            }
+          ],
+          "footnotes": [
+            {
+              "bbox": [
+                0.147,
+                0.592,
+                0.557,
+                0.611
+              ],
+              "content": "两种方法都可以在如图 15 中所示的页面选择。"
+            }
+          ],
+          "image_source": "images/page_5_image_6.jpg"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.149,
+            0.617,
+            0.835,
+            0.836
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.43,
+                0.842,
+                0.646,
+                0.861
+              ],
+              "content": "图 15 两种方式的选择"
+            }
+          ],
+          "footnotes": [
+            {
+              "bbox": [
+                0.146,
+                0.871,
+                0.855,
+                0.89
+              ],
+              "content": "④选择好后，点击上方的连接 GEC，即可在右侧观察到该板子烧录得 BIOS 版"
+            }
+          ],
+          "image_source": "images/page_5_image_9.jpg"
+        }
+      ]
+    },
+    {
+      "page_idx": 6,
+      "blocks": [
+        {
+          "type": "header",
+          "bbox": [
+            0.15,
+            0.047,
+            0.599,
+            0.124
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室析羽信息 电话:18915418296 XIYUXINXI E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.138,
+            0.314,
+            0.157
+          ],
+          "content": "本。如图 16 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.181,
+            0.17,
+            0.815,
+            0.282
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.421,
+                0.295,
+                0.653,
+                0.315
+              ],
+              "content": "图 16 观察 BIOS 版本号"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_6_image_2.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.145,
+            0.323,
+            0.852,
+            0.37
+          ],
+          "content": "⑤在正确连接板子后，点击选择文件，即可选择刚刚编译时生成的.hex 文件，如图 17 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.173,
+            0.379,
+            0.824,
+            0.757
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.439,
+                0.768,
+                0.634,
+                0.787
+              ],
+              "content": "图 17 点击选择文件"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_6_image_5.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.144,
+            0.796,
+            0.854,
+            0.844
+          ],
+          "content": "⑥在跳出的界面中，选择编译后生成的.hex 文件。如图 18 所示。在选择.hex 文件后会在机器码文件处出现对应的机器码。"
+        }
+      ]
+    },
+    {
+      "page_idx": 7,
+      "blocks": [
+        {
+          "type": "text",
+          "bbox": [
+            0.31,
+            0.05,
+            0.599,
+            0.123
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室电话:18915418296 E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.147,
+            0.133,
+            0.849,
+            0.41
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.44,
+                0.416,
+                0.633,
+                0.435
+              ],
+              "content": "图 18 选择.hex 文件"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_7_image_1.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.444,
+            0.854,
+            0.491
+          ],
+          "content": "⑦在做好一切准备后，点击如图 19 的一键自动更新。即可开始烧录，等待烧录完成，板子就会逐步完成工程主函数。至此就结束了苏大库的烧录过程。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.15,
+            0.499,
+            0.848,
+            0.712
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.439,
+                0.722,
+                0.634,
+                0.741
+              ],
+              "content": "图 19 一键自动更新"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_7_image_4.jpg"
+        },
+        {
+          "type": "paragraph_title",
+          "bbox": [
+            0.146,
+            0.75,
+            0.272,
+            0.768
+          ],
+          "level": 2,
+          "content": "4 读 FLASH"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.145,
+            0.778,
+            0.857,
+            0.825
+          ],
+          "content": "①将板子通过 Type-C 线连接至 PC 端。点击左上角工具->读地址操作，如图 20所示。即可打开读地址界面。"
+        }
+      ]
+    },
+    {
+      "page_idx": 8,
+      "blocks": [
+        {
+          "type": "header",
+          "bbox": [
+            0.152,
+            0.048,
+            0.599,
+            0.124
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室析羽信息 电话:18915418296 XIYUXINXI E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.409,
+            0.134,
+            0.621,
+            0.243
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.43,
+                0.249,
+                0.645,
+                0.268
+              ],
+              "content": "图 20 打开读地址界面"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_8_image_1.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.145,
+            0.277,
+            0.854,
+            0.38
+          ],
+          "content": "②进入界面后根据图 21 给出的顺序，第一步点击连接，IDE 会自动寻找串口并连接，连接成功时会在右侧显示当前串口号与 BIOS 版本。第二步输入想要查询的起始地址，比如图中输入了 0X00000000，即由此开始查询地址。第三步点击读 RAM/FLASH 按钮，就会在左下角显示读取到的内容。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.15,
+            0.384,
+            0.848,
+            0.639
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.43,
+                0.647,
+                0.646,
+                0.667
+              ],
+              "content": "图 21 读地址操作步骤"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_8_image_4.jpg"
+        },
+        {
+          "type": "paragraph_title",
+          "bbox": [
+            0.146,
+            0.676,
+            0.369,
+            0.694
+          ],
+          "level": 2,
+          "content": "5 串口调试助手的使用"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.144,
+            0.703,
+            0.854,
+            0.751
+          ],
+          "content": "①将板子通过 Type-C 线连接至 PC 端。点击左上角工具->串口工具，如图 22 所示。即可打开串口传输界面。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.393,
+            0.762,
+            0.605,
+            0.874
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.418,
+                0.888,
+                0.655,
+                0.908
+              ],
+              "content": "图 22 打开串口传输界面"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_8_image_8.jpg"
+        }
+      ]
+    },
+    {
+      "page_idx": 9,
+      "blocks": [
+        {
+          "type": "header",
+          "bbox": [
+            0.153,
+            0.047,
+            0.294,
+            0.121
+          ],
+          "content": "析羽信息XIYUXINXI"
+        },
+        {
+          "type": "header",
+          "bbox": [
+            0.311,
+            0.05,
+            0.598,
+            0.123
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室电话:18915418296 E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.145,
+            0.138,
+            0.854,
+            0.268
+          ],
+          "content": "②打开后根据图 23 所示按步骤操作。第一步选择正确串口，请选择可进行烧录的串口（如图 14 中，CH 系列为串口 A，STM32 系列为串口 B）。也可以在当前串口失败后更换另一个串口。第二部点击右侧打开串口，若打开成功并且板子内部的 User 程序具有默认向串口传输数据的功能，就会在下方接收框内看到对应数据。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.15,
+            0.271,
+            0.847,
+            0.624
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.397,
+                0.629,
+                0.677,
+                0.648
+              ],
+              "content": "图 23 串口传输界面操作步骤"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_9_image_3.jpg"
+        },
+        {
+          "type": "paragraph_title",
+          "bbox": [
+            0.146,
+            0.657,
+            0.265,
+            0.675
+          ],
+          "level": 2,
+          "content": "6 BIOS 更新"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.144,
+            0.685,
+            0.855,
+            0.815
+          ],
+          "content": "BIOS 更新功能具有板内 BIOS 版本限制，以 STM32 为例:在烧录 7.61 版本以上的 BIOS 文件后，可以直接通过 AHL-GEC-IDE 烧录更高版本的 BIOS，并且可以做到 7.66 版本降级 7.61，此操作并不需要借助烧录器。但如果实验小板内不存在 7.61 及以上版本的 BIOS 或根本没有 BIOS 时，想烧录任意版本 BIOS 都必须通过烧录器。"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.145,
+            0.824,
+            0.852,
+            0.871
+          ],
+          "content": "①首先使用 USB 带 TYPE-C 线连接电脑与实验小板。然后打开 AHL-GEC-IDE。点击下载->BIOS 更新，打开界面，如图 24 所示。"
+        }
+      ]
+    },
+    {
+      "page_idx": 10,
+      "blocks": [
+        {
+          "type": "header",
+          "bbox": [
+            0.153,
+            0.047,
+            0.295,
+            0.121
+          ],
+          "content": "析羽信息-XIYUXINXI"
+        },
+        {
+          "type": "header",
+          "bbox": [
+            0.311,
+            0.05,
+            0.598,
+            0.123
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室电话:18915418296 E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.15,
+            0.135,
+            0.848,
+            0.241
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.461,
+                0.25,
+                0.613,
+                0.268
+              ],
+              "content": "图 24 打开界面"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_10_image_2.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.277,
+            0.573,
+            0.296
+          ],
+          "content": "②在弹出的界面中点击连接 GEC，如图 25 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.151,
+            0.307,
+            0.848,
+            0.551
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.437,
+                0.564,
+                0.637,
+                0.582
+              ],
+              "content": "图 25 BIOS 更新界面"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_10_image_5.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.147,
+            0.592,
+            0.668,
+            0.611
+          ],
+          "content": "③若连接成功，则会显示当前 BIOS 版本号，如图 26 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.15,
+            0.615,
+            0.847,
+            0.855
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.46,
+                0.861,
+                0.613,
+                0.879
+              ],
+              "content": "图 26 连接成功"
+            }
+          ],
+          "footnotes": [
+            {
+              "bbox": [
+                0.146,
+                0.888,
+                0.84,
+                0.908
+              ],
+              "content": "④如果连接不成功，则需要手动选择COM号，打开设备管理器找到端口查看B口，"
+            }
+          ],
+          "image_source": "images/page_10_image_8.jpg"
+        }
+      ]
+    },
+    {
+      "page_idx": 11,
+      "blocks": [
+        {
+          "type": "header",
+          "bbox": [
+            0.153,
+            0.047,
+            0.295,
+            0.121
+          ],
+          "content": "析羽信息-XIYUXINXI"
+        },
+        {
+          "type": "header",
+          "bbox": [
+            0.311,
+            0.05,
+            0.598,
+            0.123
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室电话:18915418296 E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.138,
+            0.798,
+            0.157
+          ],
+          "content": "本次说明使用的小板是 230 口，不同电脑与小板会有不同。如图 27 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.341,
+            0.164,
+            0.586,
+            0.268
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.461,
+                0.277,
+                0.611,
+                0.295
+              ],
+              "content": "图 27 查看端口"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_11_image_3.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.305,
+            0.852,
+            0.351
+          ],
+          "content": "⑤然后回到 AHL-GEC-IDE，下拉自动搜索栏，选择刚刚查看的端口号，然后选择连接。如图 28 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.15,
+            0.363,
+            0.848,
+            0.606
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.437,
+                0.62,
+                0.637,
+                0.638
+              ],
+              "content": "图 28 手动连接 GEC"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_11_image_6.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.147,
+            0.648,
+            0.497,
+            0.666
+          ],
+          "content": "⑥连接后点击选择文件，如图 29 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.151,
+            0.669,
+            0.847,
+            0.91
+          ],
+          "content": "",
+          "captions": [],
+          "footnotes": [],
+          "image_source": "images/page_11_image_9.jpg"
+        }
+      ]
+    },
+    {
+      "page_idx": 12,
+      "blocks": [
+        {
+          "type": "header",
+          "bbox": [
+            0.153,
+            0.047,
+            0.295,
+            0.121
+          ],
+          "content": "析羽信息-XIYUXINXI"
+        },
+        {
+          "type": "header",
+          "bbox": [
+            0.311,
+            0.05,
+            0.598,
+            0.123
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室电话:18915418296 E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.462,
+            0.138,
+            0.611,
+            0.156
+          ],
+          "content": "图 29 选择文件"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.166,
+            0.637,
+            0.184
+          ],
+          "content": "⑦选择想要更新的版本，然后点击打开，如图 30 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.16,
+            0.192,
+            0.836,
+            0.462
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.457,
+                0.471,
+                0.618,
+                0.49
+              ],
+              "content": "图 30 选择 BIOS"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_12_image_4.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.5,
+            0.657,
+            0.518
+          ],
+          "content": "⑧在载入文件后，最后点击一键自动更新，如图 31 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.2,
+            0.525,
+            0.799,
+            0.724
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.483,
+                0.731,
+                0.59,
+                0.75
+              ],
+              "content": "图 31 更新"
+            }
+          ],
+          "footnotes": [
+            {
+              "bbox": [
+                0.146,
+                0.759,
+                0.583,
+                0.778
+              ],
+              "content": "⑨在更新后，点击重新连接 BIOS，如图 32 所示。"
+            }
+          ],
+          "image_source": "images/page_12_image_7.jpg"
+        }
+      ]
+    },
+    {
+      "page_idx": 13,
+      "blocks": [
+        {
+          "type": "text",
+          "bbox": [
+            0.311,
+            0.05,
+            0.599,
+            0.124
+          ],
+          "content": "苏州析羽信息科技有限公司www. http://www.xiyu-aupuluiot.com/地址:苏州市吴中区国裕大厦二期 1302 室电话:18915418296 E-Mail: lianmin.shi@xiyu-info.cn"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.194,
+            0.138,
+            0.802,
+            0.349
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.461,
+                0.361,
+                0.612,
+                0.379
+              ],
+              "content": "图 32 重新连接"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_13_image_1.jpg"
+        },
+        {
+          "type": "text",
+          "bbox": [
+            0.146,
+            0.388,
+            0.668,
+            0.407
+          ],
+          "content": "⑩重新连接后可以看到 BIOS 版本已经更新，如图 33 所示。"
+        },
+        {
+          "type": "image",
+          "bbox": [
+            0.192,
+            0.415,
+            0.805,
+            0.629
+          ],
+          "content": "",
+          "captions": [
+            {
+              "bbox": [
+                0.416,
+                0.638,
+                0.658,
+                0.658
+              ],
+              "content": "图 33 BIOS 版本更新完成"
+            }
+          ],
+          "footnotes": [],
+          "image_source": "images/page_13_image_4.jpg"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "file_suffix": "pdf",
+    "producer": {
+      "name": "mineru",
+      "version": "4.0.12"
+    },
+    "document": {
+      "authors": [
+        "gengkun xue"
+      ],
+      "languages": [
+        "zh"
+      ],
+      "created_at": "2026-02-02T14:16:16+08:00",
+      "modified_at": "2026-02-02T14:16:16+08:00",
+      "creator_application": "Microsoft® Word 适用于 Microsoft 365",
+      "producer_application": "Microsoft® Word 适用于 Microsoft 365",
+      "page_count": 14,
+      "page_count_kind": "physical"
+    }
+  },
+  "extensions": {
+    "mineru": {
+      "tier": "basic",
+      "parse_mode": "txt"
+    },
+    "docvortex_layout": {
+      "version": 1,
+      "pages": [
+        {
+          "page_idx": 0,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 1,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 2,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 3,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 4,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 5,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 6,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 7,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 8,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 9,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 10,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 11,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 12,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        },
+        {
+          "page_idx": 13,
+          "width_pt": 595.5,
+          "height_pt": 842.25
+        }
+      ]
+    }
+  },
+  "is_full_document": true
+}

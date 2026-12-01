@@ -42,11 +42,12 @@ var mineru = new MinerUClient(mineruHttp);
 
 // MinerUReader takes the document itself: it submits the file, waits for the archive, and maps
 // it. MinerUContentListReader is still there for output produced earlier.
-// Some servers cannot run the model-backed tiers (standard/advanced need a device); flash and
-// basic fall back to text extraction and keep working.
-var tier = Enum.TryParse(Env("MINERU_TIER", "standard"), ignoreCase: true, out Tier parsedTier)
+// basic is the default: it works on servers where the heavy tiers cannot initialise their
+// models, and it still produces the structured output (tables, page numbers). Override with
+// MINERU_TIER=flash|basic|standard|advanced.
+var tier = Enum.TryParse(Env("MINERU_TIER", "basic"), ignoreCase: true, out Tier parsedTier)
     ? parsedTier
-    : Tier.Standard;
+    : Tier.Basic;
 
 var readerOptions = new MinerUReaderOptions { Tier = tier };
 

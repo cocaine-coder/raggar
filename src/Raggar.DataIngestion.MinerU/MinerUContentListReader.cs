@@ -37,13 +37,22 @@ public sealed partial class MinerUContentListReader : IngestionDocumentReader
     ];
 
     private readonly string? _imagesRoot;
+    private readonly bool _keepPageHeadersAndFooters;
 
     /// <summary>Creates the reader.</summary>
     /// <param name="imagesRoot">
-    /// Directory MinerU's <c>img_path</c> entries are relative to. Defaults to the directory of
-    /// the JSON file, and is ignored for ZIP input (images are read from the archive).
+    /// Directory MinerU's image entries are relative to. Defaults to the directory of the JSON
+    /// file, and is ignored for ZIP input (images are read from the archive).
     /// </param>
-    public MinerUContentListReader(string? imagesRoot = null) => _imagesRoot = imagesRoot;
+    /// <param name="keepPageHeadersAndFooters">
+    /// Keep MinerU's <c>header</c>/<c>footer</c> blocks (running titles, page numbers). They repeat
+    /// on every page and are noise for retrieval, so they are dropped by default.
+    /// </param>
+    public MinerUContentListReader(string? imagesRoot = null, bool keepPageHeadersAndFooters = false)
+    {
+        _imagesRoot = imagesRoot;
+        _keepPageHeadersAndFooters = keepPageHeadersAndFooters;
+    }
 
     /// <inheritdoc />
     public override async Task<IngestionDocument> ReadAsync(
@@ -159,7 +168,7 @@ public sealed partial class MinerUContentListReader : IngestionDocumentReader
             + $") and none of them matches '{hint}'. Pass the document's own name as the identifier.");
     }
 
-    private static IngestionDocument Map(string json, string identifier, IImageSource images)
+    private IngestionDocument Map(string json, string identifier, IImageSource images)
     {
         List<MinerUBlock> blocks = ReadBlocks(json);
 
@@ -170,7 +179,17 @@ public sealed partial class MinerUContentListReader : IngestionDocumentReader
         {
             string type = block.Type?.ToLowerInvariant() ?? string.Empty;
 
-            if (type is "text" && block.TextLevel is > 0 && !string.IsNullOrWhiteSpace(block.Text))
+            // Running headers/footers repeat on every page; keeping them only adds noise to
+            // retrieval and eats the prompt budget.
+            if (!_keepPageHeadersAndFooters
+                && type is "header" or "footer" or "page_header" or "page_footer" or "page_number")
+            {
+                continue;
+            }
+
+            if (block.TextLevel is > 0
+                && !string.IsNullOrWhiteSpace(block.Text)
+                && type is not ("table" or "image" or "code" or "list"))
             {
                 var header = new IngestionDocumentHeader(block.Text)
                 {
@@ -267,8 +286,20 @@ public sealed partial class MinerUContentListReader : IngestionDocumentReader
                 break;
 
             case "image":
-                result.ImgPath = TryGetString(block, "img_path") ?? TryGetString(block, "image_path");
-                result.ImgCaption = TryGetStrings(block, "captions") ?? TryGetStrings(block, "img_caption");
+                result.ImgPath =
+                    TryGetString(block, "img_path")
+                    ?? TryGetString(block, "image_path")
+                    ?? TryGetString(block, "image_source");   // MinerU 4
+                result.ImgCaption = ReadCaptionTexts(block, "captions") ?? ReadCaptionTexts(block, "img_caption");
+                break;
+
+            // MinerU 4 spells the heading level as a block type, and also carries "level".
+            case "doc_title":
+            case "paragraph_title":
+            case "title":
+                result.Text = ReadContentText(block);
+                result.TextLevel = TryGetInt32(block, "level")
+                    ?? (result.Type is "doc_title" or "title" ? 1 : 2);
                 break;
 
             default:
@@ -329,13 +360,35 @@ public sealed partial class MinerUContentListReader : IngestionDocumentReader
 
         target.TableBody = body;
 
-        target.TableCaption =
-            TryGetStrings(block, "captions")
-            ?? [.. captions];
+        target.TableCaption = ReadCaptionTexts(block, "captions") ?? [.. captions];
+        target.TableFootnote = ReadCaptionTexts(block, "footnotes") ?? [.. footnotes];
+    }
 
-        target.TableFootnote =
-            TryGetStrings(block, "footnotes")
-            ?? [.. footnotes];
+    /// <summary>
+    /// Caption/footnote entries are plain strings in the older formats and <c>{bbox, content}</c>
+    /// objects in MinerU 4, so both have to be read.
+    /// </summary>
+    private static string[]? ReadCaptionTexts(JsonElement block, string name)
+    {
+        if (!block.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        List<string> texts = [];
+        foreach (JsonElement item in value.EnumerateArray())
+        {
+            string? text = item.ValueKind == JsonValueKind.String
+                ? item.GetString()
+                : TryGetString(item, "content");
+
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                texts.Add(text);
+            }
+        }
+
+        return [.. texts];
     }
 
     /// <summary>The text of a MinerU 4 block: a string in <c>structured_content</c>, an array of

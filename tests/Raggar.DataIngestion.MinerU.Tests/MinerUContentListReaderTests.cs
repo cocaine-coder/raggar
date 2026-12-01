@@ -289,6 +289,75 @@ public class MinerUContentListReaderTests
         Assert.Equal("矿区含水率试验报告", Assert.Single(document.Sections).Elements[0].Text);
     }
 
+    // ---- MinerU 4, basic tier: real block types from a real PDF --------------------------
+
+    [Fact]
+    public async Task Maps_doc_title_and_paragraph_title_to_headers()
+    {
+        IngestionDocument document = await ReadBasicTierFixtureAsync();
+
+        // 1 doc_title + 8 paragraph_title, each opening a section.
+        Assert.Equal(9, document.Sections.Count);
+        Assert.Equal("AHL-GEC-IDE 的使用方法", document.Sections[0].Text);
+
+        IngestionDocumentHeader title = Assert.IsType<IngestionDocumentHeader>(document.Sections[0].Elements[0]);
+        Assert.Equal(1, title.Level);
+
+        Assert.Equal("一 下载", document.Sections[1].Text);
+        IngestionDocumentHeader section =
+            Assert.IsType<IngestionDocumentHeader>(document.Sections[1].Elements[0]);
+        Assert.Equal(2, section.Level);
+    }
+
+    [Fact]
+    public async Task Running_page_headers_are_dropped_by_default()
+    {
+        IngestionDocument document = await ReadBasicTierFixtureAsync();
+
+        Assert.DoesNotContain(
+            document.EnumerateContent(),
+            element => IsMinerUType(element, "header"));
+    }
+
+    [Fact]
+    public async Task Running_page_headers_can_be_kept()
+    {
+        IngestionDocument document = await new MinerUContentListReader(
+                Path.Combine(AppContext.BaseDirectory, "Golden"),
+                keepPageHeadersAndFooters: true)
+            .ReadAsync(Fixture(Path.Combine("v4", "structured_content_basic.json")), "doc", "application/json");
+
+        // The fixture has 21 header blocks; MinerU misclassifies 3 more running headers as text,
+        // which no type-based filter can catch.
+        Assert.Equal(21, document.EnumerateContent().Count(element => IsMinerUType(element, "header")));
+    }
+
+    private static bool IsMinerUType(IngestionDocumentElement element, string type) =>
+        element.Metadata.TryGetValue("mineru_type", out object? value)
+        && string.Equals(value as string, type, StringComparison.OrdinalIgnoreCase);
+
+    [Fact]
+    public async Task Reads_object_shaped_captions_and_the_image_source_field()
+    {
+        IngestionDocument document = await ReadBasicTierFixtureAsync();
+
+        IngestionDocumentImage image = document
+            .EnumerateContent()
+            .OfType<IngestionDocumentImage>()
+            .First();
+
+        // captions come as [{bbox, content}], not strings.
+        Assert.Equal("图 1 AHL-GEC-IDE 下载", image.AlternativeText);
+
+        IngestionDocumentTable table = document.EnumerateContent().OfType<IngestionDocumentTable>().First();
+        Assert.Contains("图 8 导入工程", table.Text, StringComparison.Ordinal);
+        Assert.True(table.Cells.GetLength(0) >= 3);
+    }
+
+    private static async Task<IngestionDocument> ReadBasicTierFixtureAsync() =>
+        await new MinerUContentListReader(Path.Combine(AppContext.BaseDirectory, "Golden"))
+            .ReadAsync(Fixture(Path.Combine("v4", "structured_content_basic.json")), "doc", "application/json");
+
     // ---- helpers -----------------------------------------------------------------------
 
     private static async Task<IngestionDocument> ReadFixtureAsync() =>

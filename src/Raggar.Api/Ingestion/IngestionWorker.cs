@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Raggar.Api.Domain;
+using Raggar.Api.Observability;
 using Raggar.Api.Persistence;
 
 namespace Raggar.Api.Ingestion;
@@ -140,6 +141,7 @@ public sealed class IngestionWorker(
             }
             else
             {
+                RaggarDiagnostics.JobsFailed.Add(1);
                 await FinishAsync(dbContext, job.Id, "failed", exception.Message, CancellationToken.None)
                     .ConfigureAwait(false);
             }

@@ -4,6 +4,7 @@ using Microsoft.Extensions.AI;
 using Raggar.Api.Domain;
 using Raggar.Api.Persistence;
 using Raggar.Api.Models;
+using Raggar.Api.Observability;
 using Raggar.Api.Retrieval;
 using Raggar.Retrieval;
 
@@ -219,6 +220,12 @@ public sealed class ChatService(
         CancellationToken cancellationToken)
     {
         long elapsed = Environment.TickCount64 - started;
+
+        RaggarDiagnostics.ChatDuration.Record(elapsed);
+        if (!answered)
+        {
+            RaggarDiagnostics.ChatRefused.Add(1);
+        }
 
         var log = new QueryLog
         {

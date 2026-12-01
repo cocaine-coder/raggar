@@ -172,14 +172,14 @@ POST   /api/spaces/{id}/reindex            { embeddingModelId } → { jobId }
 
 ## 8. 从 WeKnora 抄什么 / 不抄什么
 
-**抄**：
+### 抄
 
 - **模型目录是数据**（它的 `models.json` + provider 矩阵）→ `model_configs` 表 + `provider` 枚举；`score_scale` 显式（logit / probability），跨后端阈值才可比
 - **协议与治理分层**：协议只管 wire，批/并发/截断/降级放共享层（我们库里已经是这个结构）
 - **每步都能降级**：source 失败丢那一路、rerank 失败保序，只有全部失败才报错
 - **检索诊断对象**：它的 `RerankDiagnostics`/`RerankOutcome` 我们已有同款
 
-**不抄**：
+### 不抄
 
 - 它的多协议全家桶（我们 embedding/chat 走官方 `Microsoft.Extensions.AI`，rerank 已有客户端）
 - 内嵌解析服务（MinerU 是独立服务）
@@ -523,7 +523,12 @@ tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → 路由解析 �
 - ✅ **深健康检查**：`/health` 只报活；`/health/ready` 查数据库 + pgvector + 当前关键词索引 + 队列积压，
   返回逐项 JSON。积压/失败过多报 `Degraded`（不摘流量），数据库不通报 `Unhealthy`。
 - ✅ **集成测试**：9 个真库用例（见 §9.7）。
-- ⬜ 可观测性（OTel 追踪/指标）、备份与恢复演练、管理界面。
+- ✅ **可观测性**：OpenTelemetry 接入（AspNetCore + HttpClient + 自定义 `Raggar.Api` source/meter）。
+  自定义指标：`rag.search.duration/hits/degraded`、`rag.ingest.duration/failed`、
+  `rag.chat.duration/refused`、`rag.jobs.failed`；搜索/入库/问答各有一个带 `rag.space_id` 等标签的 span。
+  `OTEL_CONSOLE=1` 本地打印，`OTEL_EXPORTER_OTLP_ENDPOINT` 接采集器，都默认关闭。
+  实测：`Activity.DisplayName: search` 595ms、`rag.search.hits` 直方图已导出。
+- ⬜ 备份与恢复演练、管理界面。
 
 ---
 

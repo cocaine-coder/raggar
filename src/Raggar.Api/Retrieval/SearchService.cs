@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Raggar.Api.Domain;
 using Raggar.Api.Models;
+using Raggar.Api.Observability;
 using Raggar.Api.Persistence;
 using Raggar.Rerank;
 using Raggar.Retrieval;
@@ -87,6 +88,12 @@ public sealed class SearchService(
         });
 
         IReranker? reranker = await models.RerankerAsync(cancellationToken).ConfigureAwait(false);
+        using var activity = RaggarDiagnostics.Source.StartActivity("search");
+        activity?.SetTag("rag.space_id", spaceId);
+        activity?.SetTag("rag.query", query);
+        activity?.SetTag("rag.top_k", limit);
+        activity?.SetTag("rag.sources", sources.Count);
+
         var pipeline = new RetrievalPipeline(sources, reranker);
         var started = System.Diagnostics.Stopwatch.StartNew();
 
@@ -123,6 +130,16 @@ public sealed class SearchService(
             Degraded: result.Diagnostics.Errors.Count > 0,
             started.ElapsedMilliseconds,
             hits);
+
+        activity?.SetTag("rag.hits", hits.Length);
+        RaggarDiagnostics.SearchDuration.Record(started.Elapsed.TotalMilliseconds);
+        RaggarDiagnostics.SearchHits.Record(hits.Length);
+
+        if (response.Degraded)
+        {
+            RaggarDiagnostics.SearchDegraded.Add(1);
+            activity?.SetStatus(System.Diagnostics.ActivityStatusCode.Error, "a retrieval stage failed");
+        }
 
         return new SearchOutcome(response, result.Hits);
     }

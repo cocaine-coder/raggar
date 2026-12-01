@@ -3,6 +3,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DataIngestion;
 using Raggar.Api.Domain;
 using Raggar.Api.Models;
+using Raggar.Api.Observability;
 using Raggar.Api.Persistence;
 using Raggar.DataIngestion.MinerU;
 using Raggar.DataIngestion.Routing;
@@ -46,6 +47,13 @@ public sealed class IngestionRunner(
                 + $"'{embeddingOptions.Model}' produces {embeddingOptions.Dimensions}. The chunks.embedding column "
                 + "has a fixed width, so this cannot be adjusted at write time.");
         }
+
+        using var activity = RaggarDiagnostics.Source.StartActivity("ingest");
+        activity?.SetTag("rag.document_id", document.Id);
+        activity?.SetTag("rag.space_id", space.Id);
+        activity?.SetTag("rag.file", document.Name);
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 
         try
         {
@@ -110,6 +118,9 @@ public sealed class IngestionRunner(
             document.Error = null;
             await SetStatusAsync(document, DocumentStatus.Ready, cancellationToken).ConfigureAwait(false);
 
+            RaggarDiagnostics.IngestDuration.Record(stopwatch.Elapsed.TotalMilliseconds);
+            activity?.SetTag("rag.chunks", rows.Count);
+
             logger.LogInformation(
                 "Ingested document {DocumentId} ({Name}): {Chunks} chunks via {Reader}, {Tokens} tokens.",
                 document.Id,
@@ -120,6 +131,9 @@ public sealed class IngestionRunner(
         }
         catch (Exception exception)
         {
+            RaggarDiagnostics.IngestFailed.Add(1);
+            activity?.SetStatus(System.Diagnostics.ActivityStatusCode.Error, exception.Message);
+
             document.Status = DocumentStatus.Failed;
             document.Error = exception.Message;
             await dbContext.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);

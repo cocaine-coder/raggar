@@ -10,6 +10,7 @@ using Raggar.Api.Endpoints;
 using Raggar.Api.Health;
 using Raggar.Api.Ingestion;
 using Raggar.Api.Models;
+using Raggar.Api.Observability;
 using Raggar.Api.Persistence;
 using Raggar.Api.Retrieval;
 using Raggar.Clients.MinerU;
@@ -18,6 +19,9 @@ using Raggar.DataIngestion.MarkItDown;
 using Raggar.DataIngestion.MinerU;
 using Raggar.DataIngestion.Routing;
 using Raggar.Rerank;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using System.ClientModel;
 using System.Threading.RateLimiting;
 using System.Text.Json;
@@ -162,6 +166,35 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"])
     .AddCheck<IngestionQueueHealthCheck>("ingestion-queue", tags: ["ready"]);
+
+// Observability is opt-in: the console exporter is for local work, OTLP is for a collector. Both
+// are off by default so a bare deployment does not pay for spans nobody collects.
+// OTEL_CONSOLE=1 is the conventional spelling, and GetValue<bool> rejects "1".
+string? consoleFlag = configuration["OTEL_CONSOLE"];
+bool otelConsole = string.Equals(consoleFlag, "1", StringComparison.Ordinal)
+    || (bool.TryParse(consoleFlag, out bool consoleEnabled) && consoleEnabled);
+bool otelOtlp = !string.IsNullOrWhiteSpace(configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
+
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService("raggar-api"))
+    .WithTracing(tracing =>
+    {
+        tracing.AddSource(RaggarDiagnostics.SourceName)
+               .AddAspNetCoreInstrumentation()
+               .AddHttpClientInstrumentation();
+
+        if (otelConsole) tracing.AddConsoleExporter();
+        if (otelOtlp) tracing.AddOtlpExporter();
+    })
+    .WithMetrics(metrics =>
+    {
+        metrics.AddMeter(RaggarDiagnostics.MeterName)
+               .AddAspNetCoreInstrumentation()
+               .AddHttpClientInstrumentation();
+
+        if (otelConsole) metrics.AddConsoleExporter();
+        if (otelOtlp) metrics.AddOtlpExporter();
+    });
 
 builder.Services.AddHostedService<SchemaMigrator>();
 builder.Services.AddHostedService<ModelCatalogSeeder>();

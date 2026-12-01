@@ -1,0 +1,160 @@
+using Microsoft.EntityFrameworkCore;
+using Raggar.Api.Domain;
+
+namespace Raggar.Api.Persistence;
+
+/// <summary>
+/// The application database.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Tenant isolation lives here rather than in repositories, because a repository is easy to
+/// bypass and a query filter is not: forgetting one <c>WHERE tenant_id</c> in one handler is a
+/// data leak, and nobody notices a leak that returns results.
+/// </para>
+/// <para>
+/// Writes are guarded separately in <see cref="SaveChangesAsync(CancellationToken)"/>: a filter
+/// only protects reads, and a chunk written under another tenant's id would be invisible to its
+/// owner forever.
+/// </para>
+/// </remarks>
+public sealed class RaggarDbContext(DbContextOptions<RaggarDbContext> options) : DbContext(options)
+{
+    /// <summary>Set by <see cref="RaggarDbContextScopedFactory"/> whenever a pooled context is rented.</summary>
+    public TenantScope Scope { get; set; } = null!;
+
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+
+    public DbSet<Space> Spaces => Set<Space>();
+
+    public DbSet<Document> Documents => Set<Document>();
+
+    public DbSet<Chunk> Chunks => Set<Chunk>();
+
+    public DbSet<Job> Jobs => Set<Job>();
+
+    /// <summary>
+    /// Empty when no tenant is established. That makes the filter match everything, which is only
+    /// correct for startup seeding — every request path and every job sets a tenant first.
+    /// </summary>
+    private string CurrentTenantId => Scope?.TenantId ?? string.Empty;
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasPostgresExtension("vector");
+
+        modelBuilder.Entity<Tenant>(entity =>
+        {
+            entity.ToTable("tenants");
+            entity.HasKey(tenant => tenant.Id);
+            entity.Property(tenant => tenant.Id).HasMaxLength(64);
+            entity.Property(tenant => tenant.Name).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<Space>(entity =>
+        {
+            entity.ToTable("spaces");
+            entity.HasKey(space => space.Id);
+            entity.Property(space => space.TenantId).HasMaxLength(64);
+            entity.Property(space => space.Name).HasMaxLength(200);
+            entity.Property(space => space.EmbeddingModel).HasMaxLength(100);
+            entity.HasIndex(space => new { space.TenantId, space.Name }).IsUnique();
+            entity.HasQueryFilter(space => CurrentTenantId == "" || space.TenantId == CurrentTenantId);
+        });
+
+        modelBuilder.Entity<Document>(entity =>
+        {
+            entity.ToTable("documents");
+            entity.HasKey(document => document.Id);
+            entity.Property(document => document.TenantId).HasMaxLength(64);
+            entity.Property(document => document.Name).HasMaxLength(400);
+            entity.Property(document => document.ContentHash).HasMaxLength(64);
+            entity.Property(document => document.Status).HasConversion<string>().HasMaxLength(20);
+            entity.HasIndex(document => new { document.SpaceId, document.ContentHash }).IsUnique();
+            entity.HasIndex(document => new { document.TenantId, document.Status });
+            entity.HasQueryFilter(document => CurrentTenantId == "" || document.TenantId == CurrentTenantId);
+        });
+
+        modelBuilder.Entity<Chunk>(entity =>
+        {
+            entity.ToTable("chunks");
+            entity.HasKey(chunk => chunk.Id);
+            entity.Property(chunk => chunk.TenantId).HasMaxLength(64);
+            entity.Property(chunk => chunk.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(chunk => chunk.AclTags).HasColumnType("text[]");
+            entity.Property(chunk => chunk.EmbeddingModel).HasMaxLength(100);
+            entity.Property(chunk => chunk.Parser).HasMaxLength(40);
+
+            // The vector column and the generated tsvector are deliberately out of the model:
+            // pgvector has no supported .NET type on Npgsql 11 (see docs/platform-design.md 9.3.1),
+            // so the vector is written and searched as SQL. SearchTerms stays mapped — it is the
+            // plain text the database turns into tsv.
+
+            entity.HasOne<Document>()
+                .WithMany()
+                .HasForeignKey(chunk => chunk.DocumentId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(chunk => new { chunk.TenantId, chunk.SpaceId });
+            entity.HasIndex(chunk => chunk.DocumentId);
+            entity.HasQueryFilter(chunk => CurrentTenantId == "" || chunk.TenantId == CurrentTenantId);
+        });
+
+        modelBuilder.Entity<Job>(entity =>
+        {
+            entity.ToTable("jobs");
+            entity.HasKey(job => job.Id);
+            entity.Property(job => job.TenantId).HasMaxLength(64);
+            entity.Property(job => job.Kind).HasMaxLength(40);
+            entity.Property(job => job.Status).HasMaxLength(20);
+            entity.Property(job => job.Payload).HasColumnType("jsonb");
+            entity.Property(job => job.Progress).HasColumnType("jsonb");
+            entity.HasIndex(job => new { job.Status, job.CreatedAt });
+            entity.HasQueryFilter(job => CurrentTenantId == "" || job.TenantId == CurrentTenantId);
+        });
+    }
+
+    public override int SaveChanges() => throw new NotSupportedException(
+        "RaggarDbContext writes asynchronously only; the tenant guard runs in SaveChangesAsync.");
+
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        GuardTenantBoundary();
+        return await base.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private void GuardTenantBoundary()
+    {
+        if (!Scope.IsSet)
+        {
+            // Without a tenant, nothing that belongs to one may be written. Seeding and jobs call
+            // TenantScope.Assume first; a request path always has a claim.
+            var stray = ChangeTracker.Entries<ITenantOwned>()
+                .FirstOrDefault(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+            if (stray is not null)
+            {
+                throw new InvalidOperationException(
+                    $"Refusing to write {stray.Entity.GetType().Name} without a tenant scope. "
+                    + "Call TenantScope.Assume(tenantId) for background work, or authenticate the request.");
+            }
+
+            return;
+        }
+
+        var tenantId = Scope.TenantId;
+        foreach (var entry in ChangeTracker.Entries<ITenantOwned>())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified))
+            {
+                continue;
+            }
+
+            if (!string.Equals(entry.Entity.TenantId, tenantId, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"Refusing to write {entry.Entity.GetType().Name} for tenant '{entry.Entity.TenantId}' "
+                    + $"while the scope is '{tenantId}'.");
+            }
+        }
+    }
+}

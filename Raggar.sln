@@ -26,6 +26,18 @@ Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.Evaluation", "src\Ra
 EndProject
 Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.Evaluation.Tests", "tests\Raggar.Evaluation.Tests\Raggar.Evaluation.Tests.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1010}"
 EndProject
+Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.DataIngestion.Routing", "src\Raggar.DataIngestion.Routing\Raggar.DataIngestion.Routing.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1101}"
+EndProject
+Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.DataIngestion.Routing.Tests", "tests\Raggar.DataIngestion.Routing.Tests\Raggar.DataIngestion.Routing.Tests.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1102}"
+EndProject
+Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.DataIngestion.MarkItDown", "src\Raggar.DataIngestion.MarkItDown\Raggar.DataIngestion.MarkItDown.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1103}"
+EndProject
+Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.DataIngestion.MarkItDown.Tests", "tests\Raggar.DataIngestion.MarkItDown.Tests\Raggar.DataIngestion.MarkItDown.Tests.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1104}"
+EndProject
+Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.Api", "src\Raggar.Api\Raggar.Api.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1201}"
+EndProject
+Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.Api.Tests", "tests\Raggar.Api.Tests\Raggar.Api.Tests.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1202}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -80,6 +92,30 @@ Global
 		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1010}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1010}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1010}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1101}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1101}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1101}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1101}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1102}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1102}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1102}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1102}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1103}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1103}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1103}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1103}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1104}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1104}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1104}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1104}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1201}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1201}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1201}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1201}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1202}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1202}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1202}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1202}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

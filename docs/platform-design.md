@@ -228,7 +228,8 @@ CREATE TABLE spaces (
   name                text NOT NULL,
   embedding_model     text NOT NULL,          -- model_configs.id
   dimensions          int  NOT NULL,          -- 必须是 1024（列类型固定）
-  chunk_chars         int  NOT NULL DEFAULT 600,
+  max_tokens          int  NOT NULL DEFAULT 512,
+  overlap_tokens      int  NOT NULL DEFAULT 64,
   top_k               int  NOT NULL DEFAULT 10,
   rerank_cap          int  NOT NULL DEFAULT 50,
   created_at          timestamptz NOT NULL DEFAULT now()
@@ -435,6 +436,24 @@ public sealed class TenantClaimsProvider(RagDbContext db) : IRefreshTokenClaimsP
 
 1. **扩展可用性**：`pgvector` 必须有；`zhparser` 可选。**P0 开始前要确认服务器能装 `vector` 扩展**（`CREATE EXTENSION vector` 成功）。
 2. **MinerU 的 device 问题**：`standard`/`advanced` 仍然失败，P0 只能吃 `basic` 的解析质量（表格/公式上限就在这）。
+
+## 9.6 切片方案（P0 已实现）
+
+平台自己写切块器（`Raggar.Api.Ingestion.DocumentChunker`），不用官方 chunker —— 理由是实测的：
+官方 `ElementsChunker` 构造 `IngestionChunk` 时只传 `(text, document, context)`，**element 的
+`PageNumber` 被丢掉，metadata 一个字都不写**。而平台要出页码引用、要按 `kind` 过滤。
+
+| 规则 | 取值 | 为什么 |
+| --- | --- | --- |
+| 边界 | 标题层级内累积 | 语义单元是节，不是滑动窗口 |
+| 上限 | 512 tokens（`spaces.max_tokens`） | embedding 上下文 1024 含问句，取一半 |
+| 重叠 | 64 tokens，只加在强制切分处 | 每块都重叠 = 白烧 12% embedding |
+| 表格/代码 | 整块，超预算也不切 | 切一半的表格不是"半个有用"，是没用 |
+| 标题 | 进 chunk 的 `context`，同时进 `search_terms` | 表格块语义薄，靠标题才召回得到 |
+| 页眉页脚 | 同一短行（<60 字符）出现在 ≥3 页 → 丢弃 | MinerU 把页眉标成 text，类型过滤拦不住 |
+| 页码 | 块内第一个元素所在页 | 引用要准到页 |
+
+token 计数用估算器（CJK 1 token/字，其余 4 字符/token），可替换 —— 切片不该依赖某个模型。
 
 ## 10. 阶段划分
 

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Raggar.DataIngestion.MarkItDown</RootNamespace>
+    <PackageId>Raggar.DataIngestion.MarkItDown</PackageId>
+    <Description>MarkItDown reader for Microsoft.Extensions.DataIngestion over its MCP server: format coverage (docx, pptx, xlsx, html, epub) for documents MinerU is not built for.</Description>
+    <PackageTags>rag;dataingestion;markitdown;mcp;docx;pptx;xlsx;office</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- Deliberately NOT IsAotCompatible: ModelContextProtocol.Client and Markdig are not
+         AOT-verified, and this package only ever runs on the server side of the platform. -->
+    <!-- Depends on preview DataIngestion packages, so a stable version would be a lie (NU5104). -->
+    <Version>0.1.0-preview.1</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DataIngestion.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DataIngestion.MarkItDown" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

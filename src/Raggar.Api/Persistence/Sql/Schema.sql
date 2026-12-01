@@ -1,0 +1,91 @@
+-- Raggar P0 schema.
+--
+-- Written as SQL rather than EF migrations because half of it cannot be expressed in the EF
+-- model on Npgsql 11: pgvector has no supported CLR type there, and a generated tsvector column
+-- is not something the model tracks. Keeping one script for both keeps the two from drifting.
+--
+-- Idempotent: the initialiser runs it at startup.
+
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE IF NOT EXISTS tenants (
+  id         text PRIMARY KEY,
+  name       text NOT NULL,
+  enabled    boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS spaces (
+  id              uuid PRIMARY KEY,
+  tenant_id       text NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name            text NOT NULL,
+  embedding_model text NOT NULL,
+  dimensions      integer NOT NULL,
+  max_tokens      integer NOT NULL DEFAULT 512,
+  overlap_tokens  integer NOT NULL DEFAULT 64,
+  top_k           integer NOT NULL DEFAULT 10,
+  rerank_cap      integer NOT NULL DEFAULT 50,
+  created_at      timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ix_spaces_tenant_id_name ON spaces (tenant_id, name);
+
+CREATE TABLE IF NOT EXISTS documents (
+  id           uuid PRIMARY KEY,
+  tenant_id    text NOT NULL,
+  space_id     uuid NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+  name         text NOT NULL,
+  content_hash text NOT NULL,
+  source_uri   text,
+  version      integer NOT NULL DEFAULT 1,
+  status       text NOT NULL,
+  error        text,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ix_documents_space_id_content_hash ON documents (space_id, content_hash);
+CREATE INDEX IF NOT EXISTS ix_documents_tenant_id_status ON documents (tenant_id, status);
+
+CREATE TABLE IF NOT EXISTS chunks (
+  id              uuid PRIMARY KEY,
+  tenant_id       text NOT NULL,
+  space_id        uuid NOT NULL,
+  document_id     uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  page            integer,
+  "position"      integer NOT NULL,
+  kind            text NOT NULL,
+  text            text NOT NULL,
+  context         text,
+  token_count     integer NOT NULL DEFAULT 0,
+  acl_tags        text[] NOT NULL DEFAULT '{}',
+  parser          text,
+  embedding_model text NOT NULL,
+  embedding_dim   integer NOT NULL,
+  embedding       vector(1024),
+  search_terms    text,
+  tsv             tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(search_terms, ''))) STORED
+);
+
+CREATE INDEX IF NOT EXISTS ix_chunks_tenant_id_space_id ON chunks (tenant_id, space_id);
+CREATE INDEX IF NOT EXISTS ix_chunks_document_id ON chunks (document_id);
+CREATE INDEX IF NOT EXISTS ix_chunks_tsv ON chunks USING gin (tsv);
+CREATE INDEX IF NOT EXISTS ix_chunks_acl_tags ON chunks USING gin (acl_tags);
+
+-- HNSW needs no training, so a fresh install is immediately usable; list count is tuned at P2.
+CREATE INDEX IF NOT EXISTS ix_chunks_embedding ON chunks USING hnsw (embedding vector_cosine_ops);
+
+CREATE TABLE IF NOT EXISTS jobs (
+  id          uuid PRIMARY KEY,
+  tenant_id   text NOT NULL,
+  kind        text NOT NULL,
+  payload     jsonb NOT NULL,
+  status      text NOT NULL,
+  attempts    integer NOT NULL DEFAULT 0,
+  progress    jsonb,
+  error       text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  started_at  timestamptz,
+  finished_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS ix_jobs_status_created_at ON jobs (status, created_at);

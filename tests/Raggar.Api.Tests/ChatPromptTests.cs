@@ -11,15 +11,14 @@ public class ChatPromptTests
     private static readonly Guid DocumentId = Guid.Parse("0190aaaa-0000-7000-8000-000000000001");
 
     [Fact]
-    public void The_prompt_labels_each_block_with_its_document_and_page()
+    public void The_sources_message_labels_each_block_with_its_document_and_page()
     {
         AssembledContext context = Context(Block(1, "烧录前需要确认 BIOS 版本", "chunk-1"));
 
-        string message = ChatPrompt.BuildUserMessage("怎么烧录?", context, References());
+        string message = ChatPrompt.BuildSourcesMessage(context, References());
 
         Assert.Contains("[1] a.pdf p.2", message, StringComparison.Ordinal);
         Assert.Contains("烧录前需要确认 BIOS 版本", message, StringComparison.Ordinal);
-        Assert.EndsWith("问题：怎么烧录?", message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -44,7 +43,7 @@ public class ChatPromptTests
         AssembledContext context = Context(Block(1, "orphan", "unknown-key"));
 
         Assert.Empty(ChatPrompt.ToCitations(context, References()));
-        Assert.Contains("资料", ChatPrompt.BuildUserMessage("q", context, References()), StringComparison.Ordinal);
+        Assert.Contains("资料", ChatPrompt.BuildSourcesMessage(context, References()), StringComparison.Ordinal);
     }
 
     [Fact]

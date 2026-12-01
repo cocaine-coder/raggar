@@ -26,20 +26,19 @@ public sealed record ChatTurn(string Role, string Content);
 public static class ChatPrompt
 {
     /// <summary>
-    /// Renders the retrieved blocks and the question into one user message.
+    /// Renders the retrieved blocks as one message. The question is not part of it.
     /// </summary>
     /// <remarks>
-    /// Each block is labelled with its document and page, because a model that can see "p.10"
-    /// writes "第 10 页 [2]" instead of a bare "[2]" — and a citation nobody can locate is not a
-    /// citation.
+    /// The question is the agent's own input; duplicating it here would put it in the conversation
+    /// twice and let the two copies drift. This message carries only what the model cannot know:
+    /// the sources, numbered.
     /// </remarks>
-    public static string BuildUserMessage(
-        string query,
+    public static string BuildSourcesMessage(
         AssembledContext context,
         IReadOnlyDictionary<string, ChunkRef> references)
     {
         var builder = new StringBuilder(context.Text.Length + 256);
-        builder.AppendLine("资料：");
+        builder.AppendLine("资料（回答时用 [编号] 标注来源）：");
         builder.AppendLine();
 
         foreach (ContextBlock block in context.Blocks)
@@ -49,8 +48,7 @@ public static class ChatPrompt
             builder.AppendLine();
         }
 
-        builder.Append("问题：").Append(query);
-        return builder.ToString();
+        return builder.ToString().TrimEnd();
     }
 
     /// <summary>

@@ -59,7 +59,7 @@ public sealed class SearchService(
         Space space = await dbContext.Spaces
             .FirstOrDefaultAsync(candidate => candidate.Id == spaceId, cancellationToken)
             .ConfigureAwait(false)
-            ?? throw new InvalidOperationException($"Space {spaceId} does not exist in this tenant.");
+            ?? throw new NotFoundException($"Space {spaceId} does not exist.");
 
         string tenantId = dbContext.Scope.TenantId
             ?? throw new InvalidOperationException("Search requires an established tenant.");

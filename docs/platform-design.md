@@ -465,6 +465,20 @@ public sealed class TenantClaimsProvider(RagDbContext db) : IRefreshTokenClaimsP
 
 token 计数用估算器（CJK 1 token/字，其余 4 字符/token），可替换 —— 切片不该依赖某个模型。
 
+## 9.7 集成测试（已落地）
+
+`tests/Raggar.Api.IntegrationTests` 用 `WebApplicationFactory` 跑**真实 API + 真实 PostgreSQL**，
+用 `RAGGAR_TEST_DB` 开关（未设置则全部跳过，而不是假装通过）。
+
+- 用例不依赖任何外部模型服务：播种的 chunk 只带关键词串、不带向量 → 只走 keyword 召回，
+  所以 MinerU / embedding / rerank 都不需要。
+- 覆盖的都是"编译通过、单元测试通过、但真库上错过一次"的行为：
+  租户隔离、ACL 隐藏、删除文档后索引清空、评测指标、限流 429、跨租户 404。
+- 一个坑：`Program.cs` 在 `Build()` 之前读连接串，而 `WebApplicationFactory` 的
+  `ConfigureAppConfiguration` 在那之后才生效 → 连接串只能走**环境变量**（`ConnectionStrings__Raggar`）。
+
+`dotnet test tests/Raggar.Api.IntegrationTests` + `RAGGAR_TEST_DB=...` 即可。
+
 ## 10. 阶段划分
 
 **P0（完成 2026-12-01）**

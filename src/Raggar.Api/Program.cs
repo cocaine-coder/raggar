@@ -30,6 +30,9 @@ IConfiguration configuration = builder.Configuration;
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+builder.Services.AddProblemDetails();
+
 builder.Services.AddHttpContextAccessor();
 
 // One per request (and one per job): the identity everything else is filtered by.
@@ -138,20 +141,19 @@ builder.Services.AddSingleton<ModelRuntime>();
 // Per-tenant token buckets: one policy for ordinary calls, a tighter one for chat, which costs a
 // 27B model call per request. Partitioned by the tenant claim so one noisy tenant cannot spend
 // another tenant's budget.
-int apiPerMinute = configuration.GetValue("Limits:ApiPerMinute", 120);
-int chatPerMinute = configuration.GetValue("Limits:ChatPerMinute", 20);
-
+// Limits are read per partition rather than captured here: a test host (or a reloaded
+// configuration) must be able to change them without the value having been frozen at startup.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
     options.AddPolicy("api", http => RateLimitPartition.GetTokenBucketLimiter(
         Partition(http),
-        _ => Bucket(apiPerMinute)));
+        _ => Bucket(HttpContextLimits(http, "Limits:ApiPerMinute", 120))));
 
     options.AddPolicy("chat", http => RateLimitPartition.GetTokenBucketLimiter(
         Partition(http),
-        _ => Bucket(chatPerMinute)));
+        _ => Bucket(HttpContextLimits(http, "Limits:ChatPerMinute", 20))));
 });
 
 builder.Services.AddHostedService<SchemaMigrator>();
@@ -160,6 +162,8 @@ builder.Services.AddHostedService<SearchBackendValidator>();
 builder.Services.AddHostedService<DevSeeder>();
 
 WebApplication app = builder.Build();
+
+app.UseExceptionHandler();
 
 app.UseAuthentication();
 // After authentication, because the partition key is the tenant claim.
@@ -181,6 +185,9 @@ static string Partition(HttpContext http) =>
     ?? http.Connection.RemoteIpAddress?.ToString()
     ?? "anonymous";
 
+static int HttpContextLimits(HttpContext http, string key, int fallback) =>
+    http.RequestServices.GetService<IConfiguration>()?.GetValue(key, fallback) ?? fallback;
+
 static TokenBucketRateLimiterOptions Bucket(int perMinute) => new()
 {
     TokenLimit = perMinute,
@@ -189,3 +196,6 @@ static TokenBucketRateLimiterOptions Bucket(int perMinute) => new()
     QueueLimit = 0,
     AutoReplenishment = true,
 };
+
+/// <summary>Exposed so the integration tests can host the real application.</summary>
+public partial class Program;

@@ -49,6 +49,10 @@ public static class RaggarDiagnostics
     public static readonly Histogram<double> ChatDuration =
         Meter.CreateHistogram<double>("rag.chat.duration", "ms", "Time from question to final answer.");
 
+    /// <summary>Questions whose model call failed or returned no text at all.</summary>
+    public static readonly Counter<long> ChatFailed =
+        Meter.CreateCounter<long>("rag.chat.failed", "questions", "Questions whose model call failed or returned no text.");
+
     /// <summary>Questions answered without calling the model, because nothing relevant was found.</summary>
     public static readonly Counter<long> ChatRefused =
         Meter.CreateCounter<long>("rag.chat.refused", "questions", "Questions answered with 'not in the corpus'.");

@@ -540,4 +540,50 @@ tenants/spaces/documents/chunks/jobs 表 + 上传 → 作业 → 路由解析 �
 - **P0**：上传一篇 PDF → `GET /documents` 显示 ready → `/search` 能召回「含水率 15.8%」那段
 - **P1**：同一个问题返回带 `[1]` 引用的答案，`query_logs` 能还原这次检索的全过程
 - **P2**：语料 20 条跑出基线（recall@5 / MRR / nDCG@5），改 `chunk size` 或 `rerank cap` 后数字变化可解释；删掉 embedding 模型重配后 `/reindex` 能全量重建且检索仍正确
-- **P3**：慢查询/降级可从 OTel 观察到
+- **P3**：慢查询/降级可从 OTel 观察到### 9.6.1 Chat：朴素 agent + 检索即 tool（已实现）
+
+```csharp
+new ChatClientAgent(chatClient, new ChatClientAgentOptions {
+    ChatOptions = new ChatOptions {
+        Instructions = options.SystemPrompt,
+        Tools = [AIFunctionFactory.Create(tool.SearchAsync, "search_documents")],
+        MaxOutputTokens = options.MaxOutputTokens,
+    },
+});
+await agent.RunAsync(question, session);
+```
+
+**检索是模型调用的 tool，不是服务层先跑的管线。** 之前那一版（改写追问 → 预检索 → rerank 阈值门槛 → 拼 prompt）
+在真实对话里直接崩了：
+
+| 症状 | 原因 |
+| --- | --- |
+| 「你知道什么」「项目」被拒答 | 裸问题检索不到东西，而我的 rerank 阈值（-2）判它"不可回答"—— 但对话里已经有答案 |
+| 回答是 `""`（界面显示 `...`） | reasoning 模型把 `max_tokens` 全用在思考上，`finish_reason=length`、正文为空 |
+| 回答断在半句（`**吴江区智慧`） | 同上，正文写到一半被截断 |
+
+现在：模型看到会话历史，自己决定要不要查、查什么、查几条；引用编号由 tool 按首次出现顺序分配；
+`answered` 以"是否产出了正文"为准，不再用检索分数推断。
+
+**实测（同一会话，简历库）**：
+- 「你知道什么」→ 258 字自然回答，不检索、0 引用（正确）
+- 「项目」→ 调 tool，3 条引用（p.1/p.1/p.2）→ 答出「吴江区智慧数字文保管理系统」
+- 「简历里都写着什么项目」→ 调 tool → 项目全周期管理 / WBS / 里程碑
+
+会话仍然是 `AgentSession`，只存服务端（`conversations.session`，必须存 `text` 不能存 `jsonb`：
+jsonb 重排键会把 MEAI 的 `$type` 元数据挤到后面，反序列化直接抛）。
+
+### 9.6.2 为什么不用 Harness（走过，退回来）
+
+为了"上下文压缩"接过 `Microsoft.Agents.AI.Harness`（`AsHarnessAgent` + `ContextWindowCompactionStrategy`）。
+两个实测结论：
+
+1. **压缩要显式策略**：只设 `MaxContextWindowTokens` 不生效（`CompactionStrategy` 默认 null），
+   20 轮后请求里仍有 59 条消息。
+2. **代价是它的行事风格**：harness 自带"待办/文件记忆/我能做什么"的操作指令，压过了我们的提示词 ——
+   所有问题都变成 agent 自我介绍，tool 一次都没被调用。
+
+所以退回到朴素 `ChatClientAgent`：262k 窗口目前不需要压缩，而"人设污染"是真实损失。
+需要压缩时再引入，且要在它之上覆盖指令。
+
+

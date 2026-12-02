@@ -15,7 +15,6 @@
     <PackageVersion Include="MinimalApi.Extensions.EFCore.Npgsql" Version="1.0.3" />
     <PackageVersion Include="MinimalApi.Extensions.Security" Version="1.0.3" />
     <PackageVersion Include="Microsoft.Agents.AI" Version="1.28.0" />
-    <PackageVersion Include="Microsoft.Agents.AI.Harness" Version="1.28.0" />
     <PackageVersion Include="Microsoft.Agents.AI.Hosting" Version="1.28.0-preview.261106.1" />
     <PackageVersion Include="Microsoft.Agents.AI.Hosting.AGUI.AspNetCore" Version="1.28.0-preview.261106.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />

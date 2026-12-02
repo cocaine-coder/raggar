@@ -18,7 +18,11 @@ public static class ChatEndpoints
     /// <c>ConversationId</c> continues an earlier conversation; omit it to start one. The
     /// conversation state itself stays on the server — a client receives an id, never a session.
     /// </summary>
-    public sealed record ChatRequest(string Query, int? TopK, bool Stream, Guid? ConversationId);
+    /// <remarks>
+    /// There is no <c>topK</c>: retrieval is a tool the model calls, and it chooses how many
+    /// snippets it needs per lookup.
+    /// </remarks>
+    public sealed record ChatRequest(string Query, bool Stream, Guid? ConversationId);
 
     public static IEndpointRouteBuilder MapChatEndpoints(this IEndpointRouteBuilder app)
     {
@@ -58,7 +62,7 @@ public static class ChatEndpoints
         if (!request.Stream)
         {
             ChatAnswer answer = await chatService
-                .AnswerAsync(spaceId, request.Query, request.TopK, request.ConversationId, cancellationToken)
+                .AnswerAsync(spaceId, request.Query, request.ConversationId, cancellationToken)
                 .ConfigureAwait(false);
 
             return Results.Ok(answer);
@@ -81,7 +85,7 @@ public static class ChatEndpoints
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await foreach (ChatStreamEvent streamEvent in chatService
-            .StreamAsync(spaceId, request.Query, request.TopK, request.ConversationId, cancellationToken)
+            .StreamAsync(spaceId, request.Query, request.ConversationId, cancellationToken)
             .ConfigureAwait(false))
         {
             yield return new SseItem<ChatStreamEvent>(streamEvent, streamEvent.Type);

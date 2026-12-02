@@ -22,7 +22,7 @@ namespace Raggar.Chat;
 /// own resolver is used; supplying custom options replaces it and the first serialize throws.
 /// </para>
 /// </remarks>
-public sealed class ConversationStore(RaggarDbContext dbContext, ILogger<ConversationStore> logger)
+public sealed class ConversationStore(RaggarDbContext dbContext)
 {
     /// <summary>How many exchanges are kept for follow-up rewriting.</summary>
     private const int RecentTurnLimit = 4;
@@ -69,26 +69,6 @@ public sealed class ConversationStore(RaggarDbContext dbContext, ILogger<Convers
             .ConfigureAwait(false);
     }
 
-    /// <summary>Turns from the last few exchanges, for the rewriter.</summary>
-    public IReadOnlyList<ChatTurn> ReadTurns(Conversation conversation)
-    {
-        if (string.IsNullOrWhiteSpace(conversation.RecentTurns))
-        {
-            return [];
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<ChatTurn>>(conversation.RecentTurns) ?? [];
-        }
-        catch (JsonException exception)
-        {
-            // A malformed copy only costs the rewrite; the agent session still has the real history.
-            logger.LogWarning(exception, "Conversation {Id} has unreadable recent turns.", conversation.Id);
-            return [];
-        }
-    }
-
     /// <summary>Persists the session and appends the exchange. Does not save; the caller owns the unit of work.</summary>
     public async Task StageAsync(
         Conversation conversation,
@@ -103,17 +83,8 @@ public sealed class ConversationStore(RaggarDbContext dbContext, ILogger<Convers
             .ConfigureAwait(false);
 
         conversation.Session = state.GetRawText();
-        conversation.RecentTurns = JsonSerializer.Serialize(Append(conversation, question, answer));
         conversation.MessageCount += 2;
         conversation.UpdatedAt = DateTimeOffset.UtcNow;
     }
 
-    private List<ChatTurn> Append(Conversation conversation, string question, string answer)
-    {
-        List<ChatTurn> turns = [.. ReadTurns(conversation)];
-        turns.Add(new ChatTurn("user", question));
-        turns.Add(new ChatTurn("assistant", answer));
-
-        return turns.Count > RecentTurnLimit * 2 ? turns[^RecentTurnLimit..] : turns;
-    }
 }

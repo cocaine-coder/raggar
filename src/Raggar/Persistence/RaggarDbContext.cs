@@ -126,7 +126,6 @@ public sealed class RaggarDbContext(DbContextOptions<RaggarDbContext> options) :
             entity.HasKey(conversation => conversation.Id);
             entity.Property(conversation => conversation.TenantId).HasMaxLength(64);
             entity.Property(conversation => conversation.Session).HasColumnType("text");
-            entity.Property(conversation => conversation.RecentTurns).HasColumnType("jsonb");
             entity.HasIndex(conversation => new { conversation.TenantId, conversation.SpaceId, conversation.UpdatedAt });
             entity.HasQueryFilter(conversation => CurrentTenantId == "" || conversation.TenantId == CurrentTenantId);
         });

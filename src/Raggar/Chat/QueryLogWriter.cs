@@ -5,12 +5,15 @@ using Raggar.Retrieval;
 
 namespace Raggar.Chat;
 
+/// <summary>One retrieved chunk as the log records it.</summary>
+public sealed record QueryLogHit(Guid ChunkId, double? RerankScore = null);
+
 /// <summary>One answered question as the log stores it.</summary>
 public sealed record QueryLogEntry(
     Guid SpaceId,
     string Query,
     string? Rewritten,
-    IReadOnlyList<SearchHit> Hits,
+    IReadOnlyList<QueryLogHit> Hits,
     bool Answered,
     int AnswerChars,
     long LatencyMilliseconds,

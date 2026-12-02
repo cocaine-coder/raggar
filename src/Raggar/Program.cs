@@ -136,7 +136,6 @@ builder.Services.AddScoped<Reindexer>();
 builder.Services.AddScoped<SearchService>();
 builder.Services.AddScoped<ConversationStore>();
 builder.Services.AddScoped<QueryLogWriter>();
-builder.Services.AddScoped<FollowUpRewriter>();
 builder.Services.AddScoped<ChatService>();
 builder.Services.AddSingleton<AgUiAgentFactory>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<AgUiAgentFactory>());

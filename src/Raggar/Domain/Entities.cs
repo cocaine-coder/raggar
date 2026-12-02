@@ -174,9 +174,6 @@ public sealed class Conversation : ITenantOwned
     /// <summary>Serialized <c>AgentSession</c>.</summary>
     public string? Session { get; set; }
 
-    /// <summary>Last few exchanges as text, used only to rewrite follow-ups into search queries.</summary>
-    public string? RecentTurns { get; set; }
-
     public int MessageCount { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;

@@ -64,22 +64,21 @@ public sealed class AgUiAgentFactory(ModelCatalog catalog, ModelClientCache clie
         var options = services.GetRequiredService<ChatModelOptions>();
         var searchService = services.GetRequiredService<SearchService>();
 
-        // AG-UI has no refusal stage, so the provider searches on demand and the instructions carry
-        // the "say you do not know" rule.
-        var provider = new SearchingContextProvider(searchService, spaceId);
+        // Same tool as /chat: the model decides when to look. AG-UI has no citation contract, so the
+        // tool's recorded sources are simply unused here.
+        var tool = new SpaceSearchTool(searchService, spaceId, services.GetRequiredService<ILogger<SpaceSearchTool>>());
 
-        return clients.GetChat(config).AsHarnessAgent(new HarnessAgentOptions
+        return clients.GetChat(config).AsAIAgent(new ChatClientAgentOptions
         {
             Name = "raggar",
             Description = "Answers questions about the documents of one knowledge space.",
-            MaximumIterationsPerRequest = 4,
             ChatOptions = new ChatOptions
             {
                 Instructions = options.SystemPrompt,
                 MaxOutputTokens = options.MaxOutputTokens,
                 Temperature = options.Temperature,
+                Tools = [AIFunctionFactory.Create(tool.SearchAsync, "search_documents")],
             },
-            AIContextProviders = [provider],
         });
     }
 }

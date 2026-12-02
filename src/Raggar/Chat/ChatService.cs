@@ -41,9 +41,10 @@ public sealed record ChatStreamEvent(string Type, string? Text, ChatAnswer? Fina
 /// judgement calls.
 /// </para>
 /// <para>
-/// The session — the conversation's memory — is serialized into the tenant's own row after every
-/// turn and never handed to a client, per Agent Framework's guidance that session state must not
-/// come from the caller.
+/// Conversation memory is a <see cref="ConversationHistoryProvider"/>: the framework asks it what
+/// the model should see and what to keep, and it reads and writes the tenant's own message rows.
+/// Nothing is handed to a client, per Agent Framework's guidance that session state must not come
+/// from the caller.
 /// </para>
 /// </remarks>
 public sealed class ChatService(
@@ -51,6 +52,7 @@ public sealed class ChatService(
     ModelRuntime models,
     ChatModelOptions options,
     ConversationStore conversations,
+    IConversationHistoryStore history,
     QueryLogWriter queryLogs,
     RaggarDbContext dbContext,
     ILogger<ChatService> logger)
@@ -77,6 +79,7 @@ public sealed class ChatService(
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             RaggarDiagnostics.ChatFailed.Add(1);
+            await LogFailureAsync(turn, started, CancellationToken.None).ConfigureAwait(false);
             throw new ChatFailedException(exception.Message, exception);
         }
 
@@ -94,18 +97,34 @@ public sealed class ChatService(
         Turn turn = await PrepareAsync(spaceId, query, conversationId, cancellationToken).ConfigureAwait(false);
 
         var builder = new System.Text.StringBuilder();
+        bool finished = false;
 
-        await foreach (AgentResponseUpdate update in turn.Agent
-            .RunStreamingAsync(query, turn.Session, cancellationToken: cancellationToken)
-            .ConfigureAwait(false))
+        // A yield cannot sit inside a try that has a catch, so completion is tracked and the failed
+        // case is recorded in finally. Either way the question reaches query_logs: an answer that
+        // never arrived is exactly the one worth being able to look up later.
+        try
         {
-            if (string.IsNullOrEmpty(update.Text))
+            await foreach (AgentResponseUpdate update in turn.Agent
+                .RunStreamingAsync(query, turn.Session, cancellationToken: cancellationToken)
+                .ConfigureAwait(false))
             {
-                continue;
+                if (string.IsNullOrEmpty(update.Text))
+                {
+                    continue;
+                }
+
+                builder.Append(update.Text);
+                yield return new ChatStreamEvent("delta", update.Text, null);
             }
 
-            builder.Append(update.Text);
-            yield return new ChatStreamEvent("delta", update.Text, null);
+            finished = true;
+        }
+        finally
+        {
+            if (!finished && !cancellationToken.IsCancellationRequested)
+            {
+                await LogFailureAsync(turn, started, CancellationToken.None).ConfigureAwait(false);
+            }
         }
 
         // Finished with a token that cannot be cancelled: a client disconnecting mid-answer is
@@ -152,10 +171,9 @@ public sealed class ChatService(
             .ConfigureAwait(false);
 
         var tool = new SpaceSearchTool(searchService, spaceId, logger);
-        AIAgent agent = CreateAgent(chatClient, tool);
-        AgentSession session = await ConversationStore
-            .RestoreSessionAsync(agent, conversation, cancellationToken)
-            .ConfigureAwait(false);
+        var historyProvider = new ConversationHistoryProvider(history, conversation.Id, conversation.TenantId);
+        AIAgent agent = CreateAgent(chatClient, tool, historyProvider);
+        AgentSession session = await agent.CreateSessionAsync(cancellationToken).ConfigureAwait(false);
 
         return new Turn(conversation, agent, session, tool, query);
     }
@@ -170,12 +188,19 @@ public sealed class ChatService(
     /// capabilities, with the search tool never called. Compaction was the only reason to use it,
     /// and a 262k-token window does not need compaction yet.
     /// </remarks>
-    private AIAgent CreateAgent(IChatClient chatClient, SpaceSearchTool tool) => new ChatClientAgent(
+    private AIAgent CreateAgent(
+        IChatClient chatClient,
+        SpaceSearchTool tool,
+        ConversationHistoryProvider historyProvider) => new ChatClientAgent(
         chatClient,
         new ChatClientAgentOptions
         {
             Name = "raggar",
             Description = "Answers questions about the documents of one knowledge space.",
+
+            // History is the provider's job. The session below therefore holds no messages at all:
+            // it exists only so the framework has somewhere to put provider state.
+            ChatHistoryProvider = historyProvider,
             ChatOptions = new ChatOptions
             {
                 Instructions = options.SystemPrompt,
@@ -184,6 +209,32 @@ public sealed class ChatService(
                 Tools = [AIFunctionFactory.Create(tool.SearchAsync, "search_documents")],
             },
         });
+
+    /// <summary>
+    /// Records a turn whose answer never arrived.
+    /// </summary>
+    /// <remarks>
+    /// The history provider does not store failed turns — Agent Framework skips
+    /// <c>ChatHistoryProvider.StoreChatHistoryAsync</c> when the model call throws — so the query log
+    /// is the only place the question survives. Hits the tool already returned are kept: they say
+    /// what the model had to work with when it failed.
+    /// </remarks>
+    private async Task LogFailureAsync(Turn turn, long started, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<Citation> citations = turn.Tool.Citations;
+
+        await queryLogs.WriteAsync(
+            new QueryLogEntry(
+                turn.Conversation.SpaceId,
+                turn.Question,
+                turn.Tool.Queries,
+                [.. citations.Select(citation => new QueryLogHit(citation.ChunkId))],
+                Answered: false,
+                AnswerChars: 0,
+                LatencyMilliseconds: Environment.TickCount64 - started,
+                Degraded: false),
+            cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>Persists the session, logs the query, and builds the response.</summary>
     private async Task<ChatAnswer> FinishAsync(
@@ -196,10 +247,7 @@ public sealed class ChatService(
 
         try
         {
-            await conversations
-                .StageAsync(turn.Conversation, turn.Agent, turn.Session, turn.Question, answer, cancellationToken)
-                .ConfigureAwait(false);
-
+            conversations.Touch(turn.Conversation);
             await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

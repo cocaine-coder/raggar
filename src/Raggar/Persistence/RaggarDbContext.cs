@@ -37,6 +37,8 @@ public sealed class RaggarDbContext(DbContextOptions<RaggarDbContext> options) :
 
     public DbSet<Conversation> Conversations => Set<Conversation>();
 
+    public DbSet<ConversationMessage> ConversationMessages => Set<ConversationMessage>();
+
     public DbSet<Models.ModelConfig> ModelConfigs => Set<Models.ModelConfig>();
 
     /// <summary>
@@ -125,9 +127,27 @@ public sealed class RaggarDbContext(DbContextOptions<RaggarDbContext> options) :
             entity.ToTable("conversations");
             entity.HasKey(conversation => conversation.Id);
             entity.Property(conversation => conversation.TenantId).HasMaxLength(64);
-            entity.Property(conversation => conversation.Session).HasColumnType("text");
             entity.HasIndex(conversation => new { conversation.TenantId, conversation.SpaceId, conversation.UpdatedAt });
             entity.HasQueryFilter(conversation => CurrentTenantId == "" || conversation.TenantId == CurrentTenantId);
+        });
+
+        modelBuilder.Entity<ConversationMessage>(entity =>
+        {
+            entity.ToTable("conversation_messages");
+            entity.HasKey(message => message.Id);
+            entity.Property(message => message.TenantId).HasMaxLength(64);
+            entity.Property(message => message.Role).HasMaxLength(20);
+            entity.HasIndex(message => new { message.ConversationId, message.Seq }).IsUnique();
+
+            // Without this the model has no dependency edge between the two inserts, and a
+            // conversation created in the same SaveChanges as its first messages can be inserted
+            // after them: 23503 foreign key violation, exactly once, on the first turn of every
+            // new conversation.
+            entity.HasOne<Conversation>()
+                .WithMany()
+                .HasForeignKey(message => message.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasQueryFilter(message => CurrentTenantId == "" || message.TenantId == CurrentTenantId);
         });
 
         modelBuilder.Entity<QueryLog>(entity =>

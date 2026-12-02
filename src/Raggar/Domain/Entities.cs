@@ -171,12 +171,26 @@ public sealed class Conversation : ITenantOwned
     public required string TenantId { get; set; }
     public Guid SpaceId { get; set; }
 
-    /// <summary>Serialized <c>AgentSession</c>.</summary>
-    public string? Session { get; set; }
-
     public int MessageCount { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>One stored chat message, owned by the conversation's history provider.</summary>
+public sealed class ConversationMessage : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public required string TenantId { get; set; }
+    public Guid ConversationId { get; set; }
+
+    /// <summary>Monotonic within a conversation; ordering by timestamp alone is not enough.</summary>
+    public int Seq { get; set; }
+
+    /// <summary><c>user</c>, <c>assistant</c>, <c>system</c> or <c>tool</c>.</summary>
+    public required string Role { get; set; }
+
+    public required string Text { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 /// <summary>Anything that must never cross a tenant boundary, enforced by <c>RaggarDbContext</c>.</summary>

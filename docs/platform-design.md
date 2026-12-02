@@ -574,8 +574,16 @@ await agent.RunAsync(question, session);
 - 「项目」→ 调 tool，3 条引用（p.1/p.1/p.2）→ 答出「吴江区智慧数字文保管理系统」
 - 「简历里都写着什么项目」→ 调 tool → 项目全周期管理 / WBS / 里程碑
 
-会话仍然是 `AgentSession`，只存服务端（`conversations.session`，必须存 `text` 不能存 `jsonb`：
-jsonb 重排键会把 MEAI 的 `$type` 元数据挤到后面，反序列化直接抛）。
+**会话记忆 = `ChatHistoryProvider`（框架的扩展点，不是自制存储）**：
+`ConversationHistoryProvider : ChatHistoryProvider` 实现 `ProvideChatHistoryAsync`（模型该看到什么）
+和 `StoreChatHistoryAsync`（该留下什么），背后是 `conversation_messages` 表（迁移 008，每消息一行、
+`seq` 单调、租户查询过滤器）。窗口默认最近 24 条。存储经 `IConversationHistoryStore` 接口隔离，
+单测不打数据库。
+
+之前手写的两样东西都删了：`conversations.session` 序列化 blob（迁移 009）和 `recent_turns` 副本
+（迁移 007）——它们是同一份对话的第二、第三份拷贝，会和模型实际看到的内容漂移。
+失败轮次框架不存历史（`InvokedCoreAsync` 遇异常直接 return），问题由 `query_logs` 留痕
+（`ChatService.LogFailureAsync`，流式路径用 finally 补记）。
 
 ### 9.6.2 为什么不用 Harness（走过，退回来）
 

@@ -135,6 +135,7 @@ builder.Services.AddScoped<IngestionRunner>();
 builder.Services.AddScoped<Reindexer>();
 builder.Services.AddScoped<SearchService>();
 builder.Services.AddScoped<ConversationStore>();
+builder.Services.AddScoped<IConversationHistoryStore, ConversationHistoryStore>();
 builder.Services.AddScoped<QueryLogWriter>();
 builder.Services.AddScoped<ChatService>();
 builder.Services.AddSingleton<AgUiAgentFactory>();

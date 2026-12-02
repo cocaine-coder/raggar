@@ -1,5 +1,3 @@
-using System.Text.Json;
-using Microsoft.Agents.AI;
 using Microsoft.EntityFrameworkCore;
 using Raggar.Domain;
 using Raggar.Persistence;
@@ -7,26 +5,16 @@ using Raggar.Persistence;
 namespace Raggar.Chat;
 
 /// <summary>
-/// Owns the conversation row: the agent's session, the recent turns, and the tenant check.
+/// Owns the conversation row and the tenant check.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Two things live in one row for one reason: the session is the agent's memory and the recent turns
-/// are the rewriter's input. Keeping both here means the rest of the chat code never touches session
-/// serialization or the JSON shape of a turn.
-/// </para>
-/// <para>
-/// The session is stored as text. <c>jsonb</c> canonicalises key order, and System.Text.Json only
-/// accepts its polymorphic <c>$type</c> metadata ahead of the properties it describes — a session
-/// round-tripped through jsonb fails to deserialize. Serialization options stay null so the agent's
-/// own resolver is used; supplying custom options replaces it and the first serialize throws.
-/// </para>
+/// History itself is not here: a <see cref="ChatHistoryProvider"/> reads and writes
+/// <c>conversation_messages</c>, which is Agent Framework's extension point for exactly that. This
+/// class used to serialize the whole agent session into the row as well, which was a second copy of
+/// the conversation that could disagree with what the model was shown.
 /// </remarks>
 public sealed class ConversationStore(RaggarDbContext dbContext)
 {
-    /// <summary>How many exchanges are kept for follow-up rewriting.</summary>
-    private const int RecentTurnLimit = 4;
-
     /// <summary>Loads the conversation, or starts one. Another tenant's id is reported as missing.</summary>
     public async Task<Conversation> LoadOrCreateAsync(Guid spaceId, Guid? conversationId, CancellationToken cancellationToken)
     {
@@ -52,39 +40,16 @@ public sealed class ConversationStore(RaggarDbContext dbContext)
         return created;
     }
 
-    /// <summary>Restores the agent session for this conversation, or creates a fresh one.</summary>
-    public static async Task<AgentSession> RestoreSessionAsync(
-        AIAgent agent,
-        Conversation conversation,
-        CancellationToken cancellationToken)
+    /// <summary>
+    /// Marks the conversation as touched. Does not save; the caller owns the unit of work.
+    /// </summary>
+    /// <remarks>
+    /// One save for the whole turn: the provider's message rows and this row go together, so the
+    /// history and the conversation's timestamps cannot be committed half-way.
+    /// </remarks>
+    public void Touch(Conversation conversation)
     {
-        if (string.IsNullOrEmpty(conversation.Session))
-        {
-            return await agent.CreateSessionAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        using JsonDocument document = JsonDocument.Parse(conversation.Session);
-        return await agent
-            .DeserializeSessionAsync(document.RootElement.Clone(), cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    /// <summary>Persists the session and appends the exchange. Does not save; the caller owns the unit of work.</summary>
-    public async Task StageAsync(
-        Conversation conversation,
-        AIAgent agent,
-        AgentSession session,
-        string question,
-        string answer,
-        CancellationToken cancellationToken)
-    {
-        JsonElement state = await agent
-            .SerializeSessionAsync(session, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-
-        conversation.Session = state.GetRawText();
         conversation.MessageCount += 2;
         conversation.UpdatedAt = DateTimeOffset.UtcNow;
     }
-
 }

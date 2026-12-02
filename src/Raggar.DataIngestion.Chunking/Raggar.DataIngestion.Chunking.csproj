@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Raggar.DataIngestion.Chunking</RootNamespace>
+    <PackageId>Raggar.DataIngestion.Chunking</PackageId>
+    <Description>Structure-preserving chunker for Microsoft.Extensions.DataIngestion: packs elements up to a token budget within their section, keeps tables whole, carries page numbers and heading breadcrumbs, and drops running headers. The built-in DataIngestion chunkers drop the element's page number and write no metadata, which a citing platform cannot recover afterwards.</Description>
+    <PackageTags>rag;dataingestion;chunking;splitter;cjk;pdf;markdown</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Depends on a preview package, so shipping a stable version would be a lie
+         (and NuGet says so: NU5104). -->
+    <Version>0.1.0-preview.1</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Preview only: DataIngestion has no stable release yet. Pinned on purpose, because the
+         public surface still moves between previews. -->
+    <PackageReference Include="Microsoft.Extensions.DataIngestion.Abstractions" />
+  </ItemGroup>
+
+</Project>

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DataIngestion;
+using Raggar.DataIngestion.Chunking;
 using Raggar.Domain;
 using Raggar.Models;
 using Raggar.Observability;
@@ -109,7 +110,7 @@ public sealed class IngestionRunner(
                     embeddingOptions.Model,
                     embeddingOptions.Dimensions,
                     vectors[i],
-                    draft.SearchTerms));
+                    SearchTerms.Build($"{draft.Context} {draft.Text}")));
             }
 
             await chunkStore.DeleteByDocumentAsync(document.Id, cancellationToken).ConfigureAwait(false);

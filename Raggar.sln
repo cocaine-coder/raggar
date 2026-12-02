@@ -40,6 +40,10 @@ Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.Tests", "tests\Ragga
 EndProject
 Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.IntegrationTests", "tests\Raggar.IntegrationTests\Raggar.IntegrationTests.csproj", "{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1301}"
 EndProject
+Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.DataIngestion.Chunking", "src\Raggar.DataIngestion.Chunking\Raggar.DataIngestion.Chunking.csproj", "{42B73912-7ACF-45AD-9308-67AC529C7C4C}"
+EndProject
+Project("{9A19103F-16F7-32B4-A22C-ED5C5569A9D3}") = "Raggar.DataIngestion.Chunking.Tests", "tests\Raggar.DataIngestion.Chunking.Tests\Raggar.DataIngestion.Chunking.Tests.csproj", "{5056DC62-40A9-451D-8A69-7D0F1E2BC788}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -122,6 +126,14 @@ Global
 		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1301}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1301}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6B1C4C0A-1A02-4D6E-9C31-2E7C9B3F1301}.Release|Any CPU.Build.0 = Release|Any CPU
+		{42B73912-7ACF-45AD-9308-67AC529C7C4C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{42B73912-7ACF-45AD-9308-67AC529C7C4C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{42B73912-7ACF-45AD-9308-67AC529C7C4C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{42B73912-7ACF-45AD-9308-67AC529C7C4C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5056DC62-40A9-451D-8A69-7D0F1E2BC788}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5056DC62-40A9-451D-8A69-7D0F1E2BC788}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5056DC62-40A9-451D-8A69-7D0F1E2BC788}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5056DC62-40A9-451D-8A69-7D0F1E2BC788}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

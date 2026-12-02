@@ -1,3 +1,5 @@
+using Raggar.DataIngestion.Chunking;
+
 namespace Raggar.Domain;
 
 /// <summary>Where a document is in the ingestion state machine.</summary>
@@ -10,15 +12,6 @@ public enum DocumentStatus
     Writing,
     Ready,
     Failed,
-}
-
-/// <summary>What a chunk came from, so retrieval can filter and the UI can render it.</summary>
-public enum ChunkKind
-{
-    Text,
-    Table,
-    Code,
-    Image,
 }
 
 /// <summary>A tenant. Everything else in the database hangs off this.</summary>

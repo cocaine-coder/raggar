@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using Microsoft.Extensions.AI;
+using Raggar.DataIngestion.Chunking;
 using Raggar.Domain;
 using Raggar.Ingestion;
 using Raggar.Persistence;

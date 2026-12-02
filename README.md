@@ -21,6 +21,9 @@ RAG 相关库的集合。目前只有一块：**rerank 的 HTTP 客户端**（�
 | `Raggar.Rerank` | `RerankerHttpClient`：Cohere 兼容 + TEI 两种 wire |
 | `Raggar.Retrieval` | `ReciprocalRankFusion` + `RetrievalPipeline`（零外部依赖） |
 | `Raggar.DataIngestion.MinerU` | `MinerUReader`（文档→`IngestionDocument`）+ `MinerUContentListReader`（产物→`IngestionDocument`） |
+| `Raggar.DataIngestion.Chunking` | 结构保持切块：节内打包、表格整块、页码/标题面包屑、页眉剔除、分隔符层级（CJK 感知） |
+| `Raggar.DataIngestion.MarkItDown` | MarkItDown MCP 常驻 reader 封装（超时/错误类型） |
+| `Raggar.DataIngestion.Routing` | 按扩展名/媒体类型分派 reader + 回退链 |
 | `Raggar.Clients.MinerU` | MinerU HTTP 客户端（上传 / 解析 / 任务轮询 / 取回 zip） |
 | `Raggar.Evaluation` | recall@k / MRR / nDCG@k + JSON 语料 + `RetrievalPipeline` 评测 runner |
 

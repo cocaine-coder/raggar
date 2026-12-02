@@ -1,44 +1,7 @@
 using System.Text;
 using Microsoft.Extensions.DataIngestion;
-using Raggar.Domain;
 
-namespace Raggar.Ingestion;
-
-/// <summary>One chunk, before it is embedded and written.</summary>
-public sealed record ChunkDraft(
-    int Position,
-    ChunkKind Kind,
-    string Text,
-    string? Context,
-    int? Page,
-    int TokenCount,
-    string SearchTerms);
-
-/// <summary>How text is split. The defaults fit a 1024-token embedding context with room for the query.</summary>
-public sealed class DocumentChunkerOptions
-{
-    /// <summary>Token budget per chunk. Defaults to 512.</summary>
-    /// <remarks>
-    /// The embedding model truncates at 1024 tokens including the query and any instruction
-    /// prefix, so half of it is the safe ceiling. Going higher does not fail — it silently drops
-    /// the tail, which is the worst kind of wrong.
-    /// </remarks>
-    public int MaxTokens { get; set; } = 512;
-
-    /// <summary>Tokens repeated from the end of the previous chunk when a split was forced. Defaults to 64.</summary>
-    /// <remarks>Applied only to forced splits, not between independent sections: overlapping every
-    /// chunk would pay 12% more embedding for nothing.</remarks>
-    public int OverlapTokens { get; set; } = 64;
-
-    /// <summary>How many distinct pages a short line must appear on before it is treated as a running header.</summary>
-    public int RepeatedLineMinPages { get; set; } = 3;
-
-    /// <summary>Longest line (in characters) that can still be considered a running header.</summary>
-    public int RepeatedLineMaxChars { get; set; } = 60;
-
-    /// <summary>Token counter. Replace it with a real tokenizer when one is available.</summary>
-    public Func<string, int> CountTokens { get; set; } = TokenEstimator.Count;
-}
+namespace Raggar.DataIngestion.Chunking;
 
 /// <summary>
 /// Turns an <see cref="IngestionDocument"/> into chunks that keep their page, their heading
@@ -55,7 +18,14 @@ public sealed class DocumentChunkerOptions
 /// <para>
 /// Structure first, budget second: elements are packed up to the token limit within their section,
 /// so a chunk never straddles two headings. Tables and code are never split, because a table cut
-/// in half is not half as useful — it is unusable.
+/// in half is not half as useful — it is unusable. A single line that exceeds the budget on its
+/// own is broken at the separator hierarchy in <see cref="DocumentChunkerOptions.Separators"/>,
+/// so no chunk is ever emitted over budget.
+/// </para>
+/// <para>
+/// Parent-child chunking (small children for retrieval, large parents for context) is a designed
+/// but deferred extension: it changes storage and retrieval semantics platform-wide, so it belongs
+/// in a later version rather than as an unused option here.
 /// </para>
 /// </remarks>
 public sealed class DocumentChunker(DocumentChunkerOptions? options = null)
@@ -93,8 +63,7 @@ public sealed class DocumentChunker(DocumentChunkerOptions? options = null)
                     text,
                     block.Context,
                     block.Page,
-                    block.Tokens,
-                    SearchTerms.Build($"{block.Context} {text}")));
+                    block.Tokens));
             }
 
             string tail = keepOverlap ? Tail(text, _options.OverlapTokens) : string.Empty;
@@ -136,8 +105,7 @@ public sealed class DocumentChunker(DocumentChunkerOptions? options = null)
                     markdown,
                     context,
                     element.PageNumber,
-                    _options.CountTokens(markdown),
-                    SearchTerms.Build($"{context} {markdown}")));
+                    _options.CountTokens(markdown)));
                 continue;
             }
 
@@ -239,8 +207,8 @@ public sealed class DocumentChunker(DocumentChunkerOptions? options = null)
     }
 
     /// <summary>
-    /// Breaks a single oversized element at line boundaries, so one long paragraph cannot produce a
-    /// chunk that the embedding model truncates.
+    /// Breaks a single oversized element at line boundaries, and a single oversized line at the
+    /// separator hierarchy, so no piece exceeds the budget.
     /// </summary>
     private List<string> Split(string markdown)
     {
@@ -252,10 +220,10 @@ public sealed class DocumentChunker(DocumentChunkerOptions? options = null)
         var pieces = new List<string>();
         var current = new StringBuilder();
 
-        foreach (string line in markdown.Split('\n'))
+        void Consider(string piece, string joiner)
         {
-            int lineTokens = _options.CountTokens(line);
-            if (current.Length > 0 && _options.CountTokens(current.ToString()) + lineTokens > _options.MaxTokens)
+            int pieceTokens = _options.CountTokens(piece);
+            if (current.Length > 0 && _options.CountTokens(current.ToString()) + pieceTokens > _options.MaxTokens)
             {
                 pieces.Add(current.ToString().Trim());
                 current.Clear();
@@ -263,15 +231,132 @@ public sealed class DocumentChunker(DocumentChunkerOptions? options = null)
 
             if (current.Length > 0)
             {
-                current.Append('\n');
+                current.Append(joiner);
             }
 
-            current.Append(line);
+            current.Append(piece);
+        }
+
+        foreach (string line in markdown.Split('\n'))
+        {
+            IReadOnlyList<string> parts = _options.CountTokens(line) > _options.MaxTokens
+                ? SplitOversized(line, 0)
+                : [line];
+
+            for (int i = 0; i < parts.Count; i++)
+            {
+                // The first part of a line keeps the line break; fragments of one line rejoin
+                // without it, because the separator already travels with the preceding fragment.
+                Consider(parts[i], i == 0 ? "\n" : string.Empty);
+            }
         }
 
         if (current.Length > 0)
         {
             pieces.Add(current.ToString().Trim());
+        }
+
+        return pieces;
+    }
+
+    /// <summary>
+    /// Splits one oversized line at the strongest separator that divides it, recursing into weaker
+    /// separators for pieces still over budget, with a proportional character cut as the last
+    /// resort.
+    /// </summary>
+    private List<string> SplitOversized(string text, int separatorIndex)
+    {
+        if (_options.CountTokens(text) <= _options.MaxTokens)
+        {
+            return [text];
+        }
+
+        for (int i = separatorIndex; i < _options.Separators.Count; i++)
+        {
+            string separator = _options.Separators[i];
+            if (separator.Length == 0)
+            {
+                continue;
+            }
+
+            List<string> parts = SplitKeepingSeparator(text, separator);
+            if (parts.Count <= 1)
+            {
+                continue;
+            }
+
+            var result = new List<string>();
+            foreach (string part in parts)
+            {
+                if (part.Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                result.AddRange(_options.CountTokens(part) <= _options.MaxTokens
+                    ? [part]
+                    : SplitOversized(part, i + 1));
+            }
+
+            return result;
+        }
+
+        return HardCut(text);
+    }
+
+    /// <summary>Splits after each occurrence, so the separator stays with the piece before it.</summary>
+    private static List<string> SplitKeepingSeparator(string text, string separator)
+    {
+        var pieces = new List<string>();
+        int start = 0;
+
+        for (;;)
+        {
+            int index = text.IndexOf(separator, start, StringComparison.Ordinal);
+            if (index < 0)
+            {
+                break;
+            }
+
+            int end = index + separator.Length;
+            pieces.Add(text[start..end]);
+            start = end;
+        }
+
+        if (start < text.Length)
+        {
+            pieces.Add(text[start..]);
+        }
+
+        return pieces;
+    }
+
+    /// <summary>
+    /// Proportional character cut for text no separator divides. The share is computed from the
+    /// token budget over the token total, then shrunk until the piece fits, because the counter is
+    /// replaceable and a heuristic does not agree with a real tokenizer on every character.
+    /// </summary>
+    private List<string> HardCut(string text)
+    {
+        var pieces = new List<string>();
+
+        while (text.Length > 0 && _options.CountTokens(text) > _options.MaxTokens)
+        {
+            int total = _options.CountTokens(text);
+            int chars = Math.Max(1, (int)Math.Floor(text.Length * (double)_options.MaxTokens / total));
+
+            while (chars > 1 && _options.CountTokens(text[..chars]) > _options.MaxTokens)
+            {
+                chars = chars * 9 / 10;
+            }
+
+            pieces.Add(text[..chars]);
+            text = text[chars..];
+        }
+
+        if (text.Length > 0)
+        {
+            pieces.Add(text);
         }
 
         return pieces;

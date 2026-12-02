@@ -1,9 +1,6 @@
 using Microsoft.Extensions.DataIngestion;
-using Raggar.Domain;
-using Raggar.Ingestion;
-using Raggar.Retrieval;
 
-namespace Raggar.Tests;
+namespace Raggar.DataIngestion.Chunking.Tests;
 
 public class DocumentChunkerTests
 {
@@ -131,22 +128,6 @@ public class DocumentChunkerTests
         Assert.Empty(Chunker(maxTokens: 10).Chunk(new IngestionDocument("empty")));
     }
 
-    [Fact]
-    public void Search_terms_carry_the_heading_as_well_as_the_body()
-    {
-        var section = new IngestionDocumentSection();
-        section.Elements.Add(Header("含水率", level: 1, page: 2));
-        section.Elements.Add(Paragraph("sample value 15.8", page: 2));
-
-        var document = new IngestionDocument("doc");
-        document.Sections.Add(section);
-
-        var chunk = Assert.Single(Chunker(maxTokens: 100).Chunk(document));
-
-        Assert.Contains("含水 水率", chunk.SearchTerms, StringComparison.Ordinal);
-        Assert.Contains("sample", chunk.SearchTerms, StringComparison.Ordinal);
-    }
-
     private static IngestionDocument Document(params IngestionDocumentElement[] elements)
     {
         var section = new IngestionDocumentSection();
@@ -170,38 +151,109 @@ public class DocumentChunkerTests
         new(text) { Level = level, PageNumber = page };
 }
 
-public class SearchTermsTests
+/// <summary>
+/// The separator hierarchy: a single line over budget must never produce an oversized chunk.
+/// </summary>
+public class SeparatorHierarchyTests
 {
     [Fact]
-    public void Chinese_text_becomes_overlapping_bigrams()
+    public void An_oversized_CJK_line_is_broken_at_sentence_boundaries()
     {
-        Assert.Equal("含水 水率 率试 试验", SearchTerms.Build("含水率试验"));
+        // Six sentences of six CJK characters; the default estimator counts one token per character.
+        string line = string.Concat(Enumerable.Repeat("含水率试验。", 6));
+        var document = Document(Paragraph(line, page: 1));
+
+        var chunks = new DocumentChunker(new DocumentChunkerOptions { MaxTokens = 10, OverlapTokens = 0 })
+            .Chunk(document);
+
+        Assert.True(chunks.Count > 1);
+        Assert.All(chunks, chunk => Assert.True(chunk.TokenCount <= 10));
+        // The full stop travels with the sentence before it.
+        Assert.All(chunks, chunk => Assert.EndsWith("。", chunk.Text, StringComparison.Ordinal));
+        Assert.Equal(line, string.Concat(chunks.Select(chunk => chunk.Text)));
     }
 
     [Fact]
-    public void Latin_words_are_lower_cased_and_split_on_punctuation()
+    public void An_oversized_Latin_line_is_broken_at_sentence_boundaries()
     {
-        Assert.Equal("water content", SearchTerms.Build("Water, CONTENT!"));
+        const string line = "alpha beta gamma. delta epsilon zeta. eta theta iota. kappa lambda mu.";
+        var chunker = new DocumentChunker(new DocumentChunkerOptions
+        {
+            MaxTokens = 5,
+            OverlapTokens = 0,
+            CountTokens = text => text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length,
+        });
+
+        var chunks = chunker.Chunk(Document(Paragraph(line, page: 1)));
+
+        Assert.True(chunks.Count >= 2);
+        Assert.All(chunks, chunk => Assert.True(chunk.TokenCount <= 5));
+        Assert.Equal(line, string.Join(" ", chunks.Select(chunk => chunk.Text)));
     }
 
     [Fact]
-    public void Scripts_do_not_bleed_into_each_other()
+    public void A_line_no_separator_divides_is_cut_to_budget_without_losing_text()
     {
-        Assert.Equal("含水 water", SearchTerms.Build("含水water"));
+        string line = new('x', 100);
+        var document = Document(Paragraph(line, page: 1));
+
+        var chunks = new DocumentChunker(new DocumentChunkerOptions { MaxTokens = 10, OverlapTokens = 0 })
+            .Chunk(document);
+
+        Assert.True(chunks.Count > 1);
+        Assert.All(chunks, chunk => Assert.True(chunk.TokenCount <= 10));
+        Assert.Equal(line, string.Concat(chunks.Select(chunk => chunk.Text)));
     }
 
     [Fact]
-    public void Single_letters_and_symbols_are_dropped()
+    public void Custom_separators_are_honoured()
     {
-        Assert.Equal(string.Empty, SearchTerms.Build("a - | # 1"));
+        const string line = "aa|bb|cc|dd";
+        var chunker = new DocumentChunker(new DocumentChunkerOptions
+        {
+            MaxTokens = 4,
+            OverlapTokens = 0,
+            Separators = ["|"],
+            CountTokens = text => text.Length,
+        });
+
+        var chunks = chunker.Chunk(Document(Paragraph(line, page: 1)));
+
+        Assert.All(chunks, chunk => Assert.True(chunk.TokenCount <= 4));
+        Assert.Equal(line, string.Concat(chunks.Select(chunk => chunk.Text)));
     }
 
     [Fact]
-    public void Empty_text_produces_no_terms()
+    public void A_weaker_separator_finishes_what_a_stronger_one_started()
     {
-        Assert.Equal(string.Empty, SearchTerms.Build(null));
-        Assert.Equal(string.Empty, SearchTerms.Build("   "));
+        // One sentence far over budget, then a normal one: the comma hierarchy must catch the long
+        // sentence after the full-stop split leaves it still oversized.
+        string longSentence = string.Concat(Enumerable.Repeat("含水率，", 8)) + "结束。";
+        string line = longSentence + "短句子。";
+        var document = Document(Paragraph(line, page: 1));
+
+        var chunks = new DocumentChunker(new DocumentChunkerOptions { MaxTokens = 10, OverlapTokens = 0 })
+            .Chunk(document);
+
+        Assert.All(chunks, chunk => Assert.True(chunk.TokenCount <= 10));
+        Assert.Equal(line, string.Concat(chunks.Select(chunk => chunk.Text)));
     }
+
+    private static IngestionDocument Document(params IngestionDocumentElement[] elements)
+    {
+        var section = new IngestionDocumentSection();
+        foreach (var element in elements)
+        {
+            section.Elements.Add(element);
+        }
+
+        var document = new IngestionDocument("doc");
+        document.Sections.Add(section);
+        return document;
+    }
+
+    private static IngestionDocumentParagraph Paragraph(string text, int page) =>
+        new(text) { PageNumber = page };
 }
 
 public class TokenEstimatorTests
@@ -231,38 +283,5 @@ public class TokenEstimatorTests
     {
         Assert.Equal(0, TokenEstimator.Count(null));
         Assert.Equal(0, TokenEstimator.Count(string.Empty));
-    }
-}
-public class KeywordQueryTests
-{
-    [Fact]
-    public void The_tsvector_query_or_joins_bigrams()
-    {
-        Assert.Equal("含水 | 水率", KeywordQuery.ToTsQuery("含水率"));
-    }
-
-    [Fact]
-    public void The_groonga_query_or_joins_raw_terms()
-    {
-        // PGroonga segments Chinese itself, so no bigrams are needed here.
-        Assert.Equal("\"含水率\" OR \"试验\"", KeywordQuery.ToGroongaQuery("含水率 试验"));
-    }
-
-    [Fact]
-    public void Groonga_terms_cannot_inject_operators()
-    {
-        // Quotes and backslashes are stripped and every term is quoted, so an "OR" typed by the
-        // user becomes a literal term instead of an operator.
-        Assert.Equal("\"a\" OR \"OR\" OR \"b\"", KeywordQuery.ToGroongaQuery("a\" OR b\\"));
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("!?")]
-    public void Queries_without_terms_produce_no_query(string query)
-    {
-        Assert.Null(KeywordQuery.ToTsQuery(query));
-        Assert.Null(KeywordQuery.ToGroongaQuery(query));
     }
 }

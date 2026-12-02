@@ -31,6 +31,7 @@ raggar/
 │   ├── Raggar.Rerank/
 │   ├── Raggar.Retrieval/
 │   ├── Raggar.DataIngestion.MinerU/
+│   ├── Raggar.DataIngestion.Chunking/
 │   ├── Raggar.Clients.MinerU/
 │   └── Raggar.Evaluation/
 ├── samples/Raggar.Demo/        ← 端到端脚本（保留，当集成测试的样例）

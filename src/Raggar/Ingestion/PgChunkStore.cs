@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Raggar.DataIngestion.Chunking;
 using Raggar.Domain;
 using Raggar.Persistence;
 

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
+using Raggar.DataIngestion.Chunking;
 using Raggar.Domain;
 using Raggar.Models;
 using Raggar.Observability;

@@ -1,4 +1,4 @@
-namespace Raggar.Ingestion;
+namespace Raggar.DataIngestion.Chunking;
 
 /// <summary>
 /// A rough token count, for sizing chunks before any tokenizer is wired in.
@@ -7,7 +7,8 @@ namespace Raggar.Ingestion;
 /// Chunk boundaries only need to be approximately right, and a real tokenizer (or an HTTP call to
 /// one) would make chunking depend on a model. CJK is counted as one token per character and
 /// everything else as one per four characters, which tracks how both kinds of text are actually
-/// split by the models this project targets.
+/// split by the models this project targets. Replace it through
+/// <see cref="DocumentChunkerOptions.CountTokens"/> when a real tokenizer is available.
 /// </remarks>
 public static class TokenEstimator
 {

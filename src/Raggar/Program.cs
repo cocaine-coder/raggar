@@ -248,6 +248,7 @@ app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.Health
 app.MapAuthEndpoints();
 app.MapSpaceEndpoints();
 app.MapChatEndpoints();
+app.MapConversationEndpoints();
 app.MapModelEndpoints();
 
 app.Run();

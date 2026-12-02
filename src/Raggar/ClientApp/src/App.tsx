@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Check,
   FileText,
+  History,
   Layers,
   Moon,
   Plus,
@@ -11,6 +12,7 @@ import {
   Search,
   Sparkles,
   Sun,
+  Trash2,
   Upload,
 } from 'lucide-react'
 import {
@@ -305,6 +307,7 @@ function CitationChips({ message }: { message: ChatMessage }) {
 const ChatPanel = observer(({ stores }: { stores: Stores }) => {
   const { chat, workspace } = stores
   const endRef = useRef<HTMLDivElement>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
@@ -321,7 +324,7 @@ const ChatPanel = observer(({ stores }: { stores: Stores }) => {
               </div>
               <div className="text-sm font-medium">就这个空间里的资料提问</div>
               <div className="text-xs text-muted-foreground">
-                先检索再回答，引用编号可对应到页码。没有相关内容时会直接说没有。
+                模型会先查资料再回答，引用编号可对应到页码；资料里没有的会直说。
               </div>
             </div>
           )}
@@ -388,12 +391,69 @@ const ChatPanel = observer(({ stores }: { stores: Stores }) => {
             </label>
             <span className="font-mono">{chat.conversationId ? `会话 ${shortId(chat.conversationId)}` : '新会话'}</span>
             <div className="flex-1" />
-            <Button variant="ghost" size="sm" onClick={() => chat.reset()}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setHistoryOpen(true)
+                void chat.loadConversations()
+              }}
+            >
+              <History className="size-3.5" />
+              历史
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => chat.newConversation()}>
               新会话
             </Button>
           </div>
         </div>
       </div>
+
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent>
+          <DialogTitle>会话历史</DialogTitle>
+          <DialogDescription>
+            这个空间里的对话，点开继续。历史消息保留正文；引用编号只在产生它的那一轮里显示。
+          </DialogDescription>
+          <div className="mt-3 max-h-80 space-y-1 overflow-y-auto">
+            {chat.historyLoading && <div className="px-2 py-1.5 text-xs text-muted-foreground">加载中…</div>}
+            {!chat.historyLoading && chat.conversations.length === 0 && (
+              <div className="px-2 py-1.5 text-xs text-muted-foreground">还没有会话。</div>
+            )}
+            {chat.conversations.map((conversation) => (
+              <div
+                key={conversation.id}
+                className={cn(
+                  'group flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-accent/50',
+                  conversation.id === chat.conversationId && 'bg-primary/10',
+                )}
+              >
+                <button
+                  className="min-w-0 flex-1 text-left"
+                  onClick={() => {
+                    void chat.openConversation(conversation.id)
+                    setHistoryOpen(false)
+                  }}
+                >
+                  <div className="truncate text-sm">{conversation.title ?? '未命名会话'}</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {conversation.messageCount} 条 · {new Date(conversation.updatedAt).toLocaleString()}
+                  </div>
+                </button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 opacity-0 group-hover:opacity-100"
+                  aria-label="删除会话"
+                  onClick={() => void chat.deleteConversation(conversation.id)}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 })

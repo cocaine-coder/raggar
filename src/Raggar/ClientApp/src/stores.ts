@@ -1,4 +1,4 @@
-import { makeAutoObservable, runInAction } from 'mobx'
+import { makeAutoObservable, reaction, runInAction } from 'mobx'
 
 // ---- types mirroring the API ----------------------------------------------------------------
 
@@ -66,6 +66,17 @@ export type ChatMessage = {
   error?: string
 }
 
+export type ConversationSummary = {
+  id: string
+  spaceId: string
+  title: string | null
+  messageCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+type HistoryMessage = { seq: number; role: string; text: string; createdAt: string }
+
 // ---- persistence ---------------------------------------------------------------------------
 
 const storage = {
@@ -79,6 +90,13 @@ const storage = {
   set(key: string, value: string) {
     try {
       localStorage.setItem(key, value)
+    } catch {
+      /* private mode */
+    }
+  },
+  remove(key: string) {
+    try {
+      localStorage.removeItem(key)
     } catch {
       /* private mode */
     }
@@ -123,7 +141,9 @@ export class ThemeStore {
 // ---- session -------------------------------------------------------------------------------
 
 export class SessionStore {
-  token: string | null = null
+  // Persisted so a refresh keeps the session: without it every reload lands on the login gate and
+  // the conversation restore never gets a chance to run.
+  token: string | null = storage.get('raggar.token')
   tenant = storage.get('raggar.tenant') ?? 'dev'
   secret = 'local-dev-secret'
   error: string | null = null
@@ -155,6 +175,7 @@ export class SessionStore {
       runInAction(() => {
         this.token = body.accessToken
         storage.set('raggar.tenant', this.tenant)
+        storage.set('raggar.token', body.accessToken)
       })
     } catch (error) {
       runInAction(() => {
@@ -177,6 +198,7 @@ export class SessionStore {
     if (response.status === 401) {
       runInAction(() => {
         this.token = null
+        storage.remove('raggar.token')
       })
     }
     return response
@@ -187,7 +209,8 @@ export class SessionStore {
 
 export class WorkspaceStore {
   spaces: Space[] = []
-  activeId: string | null = null
+  // Persisted so a refresh returns to the same space — and therefore to that space's conversation.
+  activeId: string | null = storage.get('raggar.space')
   documents: RaggarDocument[] = []
   loading = false
   uploading = false
@@ -215,6 +238,8 @@ export class WorkspaceStore {
         if (!this.activeId || !spaces.some((space) => space.id === this.activeId)) {
           this.activeId = spaces[0]?.id ?? null
         }
+        if (this.activeId) storage.set('raggar.space', this.activeId)
+        else storage.remove('raggar.space')
       })
       await this.loadDocuments()
     } catch (error) {
@@ -230,6 +255,7 @@ export class WorkspaceStore {
 
   async select(spaceId: string) {
     this.activeId = spaceId
+    storage.set('raggar.space', spaceId)
     await this.loadDocuments()
   }
 
@@ -404,6 +430,8 @@ export class ChatStore {
   busy = false
   stream = true
   error: string | null = null
+  conversations: ConversationSummary[] = []
+  historyLoading = false
 
   constructor(
     private readonly session: SessionStore,
@@ -416,6 +444,111 @@ export class ChatStore {
     this.messages = []
     this.conversationId = null
     this.error = null
+  }
+
+  /** A fresh conversation: also forgets the persisted id, so a refresh does not resurrect it. */
+  newConversation() {
+    this.forgetPersisted()
+    this.reset()
+  }
+
+  /**
+   * The active space changed: restore that space's last conversation, if any.
+   * Without this a page refresh lands in a blank chat while the messages sit on the server.
+   */
+  async switchSpace(spaceId: string | null) {
+    this.reset()
+    this.conversations = []
+    if (!spaceId || !this.session.signedIn) return
+
+    const saved = storage.get(this.storageKey(spaceId))
+    if (saved) await this.openConversation(saved)
+  }
+
+  async loadConversations() {
+    if (!this.workspace.activeId) return
+    this.historyLoading = true
+    try {
+      const response = await this.session.api(`/api/spaces/${this.workspace.activeId}/conversations`)
+      if (!response.ok) throw new Error(await response.text())
+      const list = (await response.json()) as ConversationSummary[]
+      runInAction(() => {
+        this.conversations = list
+      })
+    } catch (error) {
+      runInAction(() => {
+        this.error = error instanceof Error ? error.message : String(error)
+      })
+    } finally {
+      runInAction(() => {
+        this.historyLoading = false
+      })
+    }
+  }
+
+  /**
+   * Loads a conversation's messages. History rows are text only — citation chips belong to the
+   * turn that produced them and are not reconstructed here.
+   */
+  async openConversation(id: string) {
+    try {
+      const response = await this.session.api(`/api/conversations/${id}/messages`)
+      if (response.status === 404) {
+        // Deleted elsewhere (another tab, another device): drop the stale id and start fresh.
+        this.forgetPersisted()
+        this.reset()
+        return
+      }
+      if (!response.ok) throw new Error(await response.text())
+
+      const rows = (await response.json()) as HistoryMessage[]
+      runInAction(() => {
+        this.messages = rows
+          .filter((row) => row.role === 'user' || row.role === 'assistant')
+          .map((row) => ({
+            id: crypto.randomUUID(),
+            role: row.role as 'user' | 'assistant',
+            text: row.text,
+            citations: [],
+          }))
+        this.conversationId = id
+        this.error = null
+        this.persist()
+      })
+    } catch (error) {
+      runInAction(() => {
+        this.error = error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+
+  async deleteConversation(id: string) {
+    try {
+      const response = await this.session.api(`/api/conversations/${id}`, { method: 'DELETE' })
+      if (!response.ok && response.status !== 404) throw new Error(await response.text())
+      runInAction(() => {
+        this.conversations = this.conversations.filter((conversation) => conversation.id !== id)
+        if (this.conversationId === id) this.newConversation()
+      })
+    } catch (error) {
+      runInAction(() => {
+        this.error = error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+
+  private storageKey(spaceId: string) {
+    return `raggar.conversation.${spaceId}`
+  }
+
+  private persist() {
+    if (this.workspace.activeId && this.conversationId) {
+      storage.set(this.storageKey(this.workspace.activeId), this.conversationId)
+    }
+  }
+
+  private forgetPersisted() {
+    if (this.workspace.activeId) storage.remove(this.storageKey(this.workspace.activeId))
   }
 
   async ask() {
@@ -474,6 +607,7 @@ export class ChatStore {
       assistant.answered = answer.answered
       assistant.elapsedMs = answer.elapsedMilliseconds
       this.conversationId = answer.conversationId
+      this.persist()
     })
   }
 
@@ -520,6 +654,7 @@ export class ChatStore {
             assistant.answered = event.final.answered
             assistant.elapsedMs = event.final.elapsedMilliseconds
             this.conversationId = event.final.conversationId
+            this.persist()
           }
         })
       }
@@ -539,11 +674,24 @@ export function createStores(): Stores {
   const theme = new ThemeStore()
   const session = new SessionStore()
   const workspace = new WorkspaceStore(session)
+  const chat = new ChatStore(session, workspace)
+
+  // Restoration must also run when nothing changes: after a reload the token and the space come
+  // back from storage already set, so a plain reaction — which fires only on change — never runs
+  // and the chat stays empty. fireImmediately covers startup; watching signedIn covers re-login.
+  reaction(
+    () => [workspace.activeId, session.signedIn] as const,
+    ([spaceId, signedIn]) => {
+      if (signedIn) void chat.switchSpace(spaceId)
+    },
+    { fireImmediately: true },
+  )
+
   return {
     theme,
     session,
     workspace,
     search: new SearchStore(session, workspace),
-    chat: new ChatStore(session, workspace),
+    chat,
   }
 }

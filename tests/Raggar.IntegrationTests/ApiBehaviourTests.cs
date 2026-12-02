@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -10,7 +9,8 @@ namespace Raggar.IntegrationTests;
 /// Behaviours that compiled and passed unit tests while being wrong at least once.
 /// </summary>
 /// <remarks>Requires <c>RAGGAR_TEST_DB</c>; without it every test returns immediately.</remarks>
-public sealed class ApiBehaviourTests(ApiFixture fixture) : IClassFixture<ApiFixture>
+[Collection(ApiCollection.Name)]
+public sealed class ApiBehaviourTests(ApiFixture fixture)
 {
     private static readonly (string Text, string SearchTerms, string[] Acl)[] BiosChunks =
     [

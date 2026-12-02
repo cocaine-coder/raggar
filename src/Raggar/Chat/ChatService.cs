@@ -179,7 +179,7 @@ public sealed class ChatService(
             ChatOptions = new ChatOptions
             {
                 Instructions = options.SystemPrompt,
-                MaxOutputTokens = options.MaxOutputTokens,
+                MaxOutputTokens = options.MaxOutputTokens,   // null = no limit
                 Temperature = options.Temperature,
                 Tools = [AIFunctionFactory.Create(tool.SearchAsync, "search_documents")],
             },

@@ -47,6 +47,11 @@ tenants=2 spaces=1 documents=1 chunks=6 chunks_with_embedding=6 migrations=6
 vector=0.8.7 hnsw_indexes=1
 ```
 
+## 输出预算
+
+`Chat:MaxOutputTokens` 默认 20000，`null` = 不发该字段（完全交给服务端）。
+这个后端是推理模型：思考与正文共用一个预算，调小会得到空正文或半句回答（512 时实测到过）。
+
 ## 模型目录
 
 ```bash

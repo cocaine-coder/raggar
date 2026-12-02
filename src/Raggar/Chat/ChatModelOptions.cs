@@ -17,14 +17,15 @@ public sealed class ChatModelOptions
     public string? ApiKey { get; set; }
 
     /// <summary>
-    /// Output budget per model call.
+    /// Output budget per model call. Defaults to 20000; <c>null</c> sends no limit at all.
     /// </summary>
     /// <remarks>
-    /// This model is a reasoning model: its thinking is billed to the same budget as the answer, and
-    /// when the budget runs out the reply is cut with finish_reason "length" and an empty body —
-    /// observed at 96 and at 512 tokens. The budget is a cap, not a cost, so it is set generously.
+    /// This model is a reasoning model: its thinking is billed to the same budget as the answer, so
+    /// every small value tried here cut a real answer short — an empty body at 512 tokens, then a
+    /// sentence truncated mid-word. 20000 leaves room for thinking plus a long answer while still
+    /// bounding a runaway generation; set it to null if the server should decide entirely.
     /// </remarks>
-    public int MaxOutputTokens { get; set; } = 2048;
+    public int? MaxOutputTokens { get; set; } = 20_000;
 
     public float Temperature { get; set; } = 0.2f;
 

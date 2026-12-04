@@ -432,3 +432,7 @@ pnpm --dir src/Raggar/ClientApp build    # 构建进 src/Raggar/wwwroot，由 AP
 ```
 
 深/浅色与主题色（橙 / 琥珀 / 翡翠 / 紫罗兰）在前端本地持久化，默认**深色 + 橙**。
+
+## 许可
+
+[MIT](LICENSE) © 2026 cocaine-coder。各 NuGet 包同样以 MIT 发布（见 `Directory.Build.props` 的 `PackageLicenseExpression`）。

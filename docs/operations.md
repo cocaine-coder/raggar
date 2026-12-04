@@ -102,3 +102,10 @@ GET  /api/jobs/{jobId}            # status / attempts / error
    —— 拒答是"语料没有"还是"改写错了"，`rewritten` 一列就能分辨。
 4. `OTEL_CONSOLE=1` 起一份，观察 `rag.search.duration` 花在 embedding 还是 rerank（<500ms 正常，
    600ms+ 通常是 rerank 或 embedding 慢）。
+
+## 镜像拉取（ghcr.io 代理）
+
+Docker `registry-mirrors` 只镜像 Docker Hub；ghcr.io 需代理前缀。用
+`scripts/ghcr-pull.sh ghcr.io/<owner>/<image>:tag`（默认 `ghcr.nju.edu.cn`，`GHCR_MIRROR` 可覆盖）：
+经代理拉取后重标签回 `ghcr.io` 引用，不改 daemon、不重启 docker。详见
+`docker/pg-vector-roonga-gis/README.md`。

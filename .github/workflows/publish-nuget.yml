@@ -5,7 +5,10 @@ name: Publish NuGet packages
 # Trigger: a version tag (v*) or a manual run. The platform app, samples
 # and test projects are IsPackable=false, so only libraries produce .nupkg.
 #
-# Requires repository secret NUGET_API_KEY (nuget.org key with push rights).
+# Uses NuGet Trusted Publishing (OIDC): NuGet/login exchanges the GitHub
+# OIDC token for a short-lived key, so no long-lived API key secret is
+# stored. Configure a Trusted Publishing policy on nuget.org for this
+# repo + workflow, and set repository variable NUGET_USER (nuget profile).
 # Versions come from Directory.Build.props / per-project <Version>; bump
 # them for a new release. --skip-duplicate makes re-runs safe.
 
@@ -16,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write   # required for the NuGet/login OIDC exchange
 
 jobs:
   publish:
@@ -43,9 +47,15 @@ jobs:
       - name: Pack
         run: dotnet pack Raggar.sln -c Release --no-build -o ./nupkgs
 
+      - name: NuGet login (OIDC -> short-lived key)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
       - name: Push to nuget.org
         run: |
           dotnet nuget push "./nupkgs/*.nupkg" \
-            --api-key "${{ secrets.NUGET_API_KEY }}" \
+            --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
             --source "https://api.nuget.org/v3/index.json" \
             --skip-duplicate

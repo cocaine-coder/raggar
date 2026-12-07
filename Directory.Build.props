@@ -9,6 +9,9 @@
     <Version>0.1.0</Version>
     <Authors>raggar</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/cocaine-coder/raggar</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/cocaine-coder/raggar</PackageProjectUrl>
 
     <!-- Libraries ship both assets: net11.0 for the platform and current apps, net10.0 for
          consumers that have not moved yet. Everything they depend on supports both, so the
@@ -21,5 +24,13 @@
   </PropertyGroup>
 
   <!-- 版本在 Directory.Packages.props（NuGet 只从那个文件名读 PackageVersion）。 -->
+
+  <!-- Pack the package README as the NuGet readme when the project has one. -->
+  <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)/README.md')">
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(MSBuildProjectDirectory)/README.md')">
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
 </Project>

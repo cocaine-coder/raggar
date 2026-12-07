@@ -1,0 +1,51 @@
+---
+name: Publish NuGet packages
+
+# Packs the nine Raggar library packages and pushes them to nuget.org.
+# Trigger: a version tag (v*) or a manual run. The platform app, samples
+# and test projects are IsPackable=false, so only libraries produce .nupkg.
+#
+# Requires repository secret NUGET_API_KEY (nuget.org key with push rights).
+# Versions come from Directory.Build.props / per-project <Version>; bump
+# them for a new release. --skip-duplicate makes re-runs safe.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Pack and push to nuget.org
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET (10 + 11, libraries dual-target)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Restore
+        run: dotnet restore Raggar.sln
+
+      - name: Build
+        run: dotnet build Raggar.sln -c Release --no-restore
+
+      - name: Test (unit; integration no-ops without RAGGAR_TEST_DB)
+        run: dotnet test Raggar.sln -c Release --no-build
+
+      - name: Pack
+        run: dotnet pack Raggar.sln -c Release --no-build -o ./nupkgs
+
+      - name: Push to nuget.org
+        run: |
+          dotnet nuget push "./nupkgs/*.nupkg" \
+            --api-key "${{ secrets.NUGET_API_KEY }}" \
+            --source "https://api.nuget.org/v3/index.json" \
+            --skip-duplicate

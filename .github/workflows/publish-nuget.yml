@@ -5,11 +5,12 @@ name: Publish NuGet packages
 # Trigger: a version tag (v*) or a manual run. The platform app, samples
 # and test projects are IsPackable=false, so only libraries produce .nupkg.
 #
-# Authenticates with repository secret NUGET_API_KEY (a nuget.org API key),
-# the same approach as the minimal-api-extensions repo. No OIDC / trusted
-# publishing policy needed. Versions come from Directory.Build.props /
-# per-project <Version>; bump them for a new release.
-# --skip-duplicate makes re-runs safe.
+# Uses NuGet Trusted Publishing (OIDC): NuGet/login exchanges the GitHub
+# OIDC token for a short-lived key (user: CocaineCoder, same as the
+# minimal-api-extensions repo). Requires a Trusted Publishing policy on
+# nuget.org bound to this repo + this workflow file. No API key secret.
+# Versions come from Directory.Build.props / per-project <Version>; bump
+# them for a new release. --skip-duplicate makes re-runs safe.
 
 on:
   push:
@@ -57,9 +58,10 @@ jobs:
 
       - name: Publish To Nuget
         run: >
-          dotnet nuget push src/*/bin/Release/*.nupkg
+          dotnet nuget push ./nupkgs/*.nupkg
           -k $NUGET_AUTH_TOKEN
           -s https://api.nuget.org/v3/index.json
+          --skip-duplicate
         env:
           NUGET_AUTH_TOKEN: ${{ steps.login.outputs.NUGET_API_KEY }}
 

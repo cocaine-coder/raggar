@@ -14,8 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Raggar\Raggar.csproj" />
-  </ItemGroup>
+</ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
